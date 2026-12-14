@@ -47,9 +47,10 @@ Keys: Space plays and pauses, R lets all fifteen go again.
 
 ## UI strings
 
-Visible: `Pendulum wave`, `pluck`, `bell`, `glass`, `major`, `minor`, `partials`, `1` to `4`,
+Visible: `Pendulum wave`, `what is this?`, the notes (`what`, `why`, `try` and a short
+paragraph under each, in the page), `pluck`, `bell`, `glass`, `major`, `minor`, `partials`, `1` to `4`,
 `1/4` and `1/2` (as fraction glyphs), the cycle seconds.
-Screen-reader labels: Play, Pause, Release again, Source, Notes, Loop, Voice, Scale, Octaves,
+Screen-reader labels: All experiments (the back arrow), Play, Pause, Release again, Source, Notes, Loop, Voice, Scale, Octaves,
 Speed, Load a sound file, Built-in loop, Theme, House, Linen, Sage, Moss, Drift violet,
 Fifteen pendulums.
 
