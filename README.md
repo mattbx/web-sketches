@@ -4,7 +4,9 @@ browser sound toys - small Web Audio experiments, one page each, no build step.
 
 Each sketch is a single `index.html` in its own folder: open it in a browser and play. They are
 quick ideas that are fun to poke at: physics you can hear, patterns that write themselves.
-`index.html` at the top lists them all.
+`index.html` at the top is the gallery: a card per sketch (its `thumb.png`, `thumb-dark.png`,
+name and a short line), from the `sketches` list in that file. It is hosted on Vercel as plain
+static files, with no build step.
 
 ![Pendulum wave](pendulum-wave/screenshot.png)
 

@@ -3,27 +3,66 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Web sketches</title>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500&family=Geist+Mono:wght@400&display=swap">
+<title>web experiments</title>
+<meta name="description" content="Small browser experiments with sound and pictures.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500&display=swap">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(oklch(1 0 0),oklch(0.145 0 0));--fg:light-dark(oklch(0.145 0 0),oklch(0.985 0 0));
-  --muted-fg:light-dark(oklch(0.54 0 0),oklch(0.708 0 0));--border:light-dark(oklch(0.922 0 0),oklch(1 0 0 / 10%))}
-body{margin:0;background:var(--bg);color:var(--fg);font:400 13px/1.45 Geist,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
-main{max-width:560px;margin:0 auto;padding:clamp(40px,12vh,120px) 24px}
-h1{font-size:13px;font-weight:400;color:var(--muted-fg);margin:0 0 48px}
-ol{list-style:none;margin:0;padding:0}
-li{border-top:1px solid var(--border)}
-a{display:flex;justify-content:space-between;gap:16px;padding:16px 0;color:inherit;text-decoration:none}
-a:hover span:first-child{text-decoration:underline;text-underline-offset:3px}
-.d{font:400 11px "Geist Mono",ui-monospace,monospace;color:var(--muted-fg)}
+/* Tonalist's house pair (docs-starter neutrals), as in the sketches. */
+:root{color-scheme:light dark;
+  --bg:light-dark(oklch(1 0 0),oklch(0.145 0 0));
+  --fg:light-dark(oklch(0.145 0 0),oklch(0.985 0 0));
+  --muted-fg:light-dark(oklch(0.54 0 0),oklch(0.708 0 0));
+  --border:light-dark(oklch(0.922 0 0),oklch(1 0 0 / 10%));
+  --radius:0.625rem}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--fg);font:400 12px/1.5 "Geist Mono",ui-monospace,monospace;
+  -webkit-font-smoothing:antialiased}
+main{max-width:760px;padding:clamp(40px,10vh,112px) clamp(20px,6vw,72px) 96px}
+h1{font-size:13px;font-weight:500;margin:0}
+.by{margin:4px 0 0;color:var(--muted-fg)}
+.by a{color:inherit;text-underline-offset:3px;text-decoration-color:var(--border)}
+.by a:hover{color:var(--fg)}
+.grid{list-style:none;margin:56px 0 0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:40px 24px}
+@media (max-width:520px){.grid{grid-template-columns:minmax(0,1fr)}}
+.card{display:block;color:inherit;text-decoration:none}
+.thumb{display:block;aspect-ratio:16/10;border:1px solid var(--border);border-radius:var(--radius);overflow:hidden;background:var(--bg)}
+.thumb img{display:block;width:100%;height:100%;object-fit:cover;transition:transform .4s cubic-bezier(.23,1,.32,1)}
+a.card:hover img{transform:scale(1.03)}
+a.card:focus-visible .thumb{outline:2px solid var(--muted-fg);outline-offset:2px}
+.name{margin:12px 0 0;font-size:12px;font-weight:500}
+.desc{margin:2px 0 0;color:var(--muted-fg);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.soon .thumb{border-style:dashed;display:grid;place-items:center;color:var(--muted-fg)}
+@media (prefers-reduced-motion:reduce){img{transition:none!important}}
 </style>
 </head>
 <body>
 <main>
-  <h1>Web sketches</h1>
-  <ol>
-    <li><a href="pendulum-wave/"><span>Pendulum wave</span><span class="d">2026-12-14</span></a></li>
-  </ol>
+  <h1>web experiments</h1>
+  <p class="by">made by <a href="https://github.com/mattbx">mattbx</a></p>
+  <ul class="grid" id="grid"></ul>
 </main>
+<script>
+{
+  // One entry per sketch, newest first. Each has a folder with index.html, thumb.png and thumb-dark.png.
+  const sketches = [
+    { slug: 'pendulum-wave', name: 'pendulum wave', desc: 'fifteen little weights and one long minute. wait for it.' }
+  ];
+  const esc = s => s.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  document.getElementById('grid').innerHTML = sketches.map(s => `
+    <li><a class="card" href="${esc(s.slug)}/">
+      <span class="thumb"><picture>
+        <source srcset="${esc(s.slug)}/thumb-dark.png" media="(prefers-color-scheme: dark)">
+        <img src="${esc(s.slug)}/thumb.png" alt="" width="960" height="600" loading="lazy">
+      </picture></span>
+      <p class="name">${esc(s.name)}</p>
+      <p class="desc">${esc(s.desc)}</p>
+    </a></li>`).join('') + `
+    <li class="card soon" aria-hidden="true">
+      <span class="thumb">soon...</span>
+      <p class="name">&nbsp;</p>
+    </li>`;
+}
+</script>
 </body>
 </html>
