@@ -119,7 +119,7 @@ button:focus-visible{outline:2px solid var(--ring);outline-offset:2px}
     <h2>why</h2>
     <p>the pendulum wave is an old physics demo. it is already a polyrhythm, fifteen of them, so it seemed to want a sound.</p>
     <h2>try</h2>
-    <p>change the voice, the scale and the range. the dial sets the speed. the wave icon swings slices of a loop, or drop in your own sound. space plays, r lets them all go again.</p>
+    <p>change the voice, the scale and the range. the dial sets the speed. the wave icon swaps the notes for a conga hit, or drop in your own sound: a short one is pitched, a long one is sliced. space plays, r lets them all go again.</p>
   </div>
 
   <section class="stage">
@@ -155,7 +155,7 @@ button:focus-visible{outline:2px solid var(--ring);outline-offset:2px}
     </div>
     <div class="group" id="loopctl" hidden>
       <button class="btn" id="open" aria-label="Load a sound file"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m17 8-5-5-5 5"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/></svg></button>
-      <button class="btn" id="builtin" aria-label="Built-in loop" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
+      <button class="btn" id="builtin" aria-label="Built-in sample" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
       <input type="file" id="file" accept="audio/*" hidden>
     </div>
   </nav>
@@ -269,20 +269,25 @@ function ensureNotes() {
   notesKey = key;
 }
 
-// The built-in loop: 4 s, 120 bpm, two bars of kick, snare, hats and a pluck line. Made here, no files.
-function makeBuiltin() {
-  const sr = ctx.sampleRate, len = sr * 4, L = new Float32Array(len), beat = 0.5;
-  const add = (src, at, g) => { const o = Math.floor(at * sr); for (let i = 0; i < src.length && o + i < len; i++) L[o + i] += src[i] * g; };
-  const kick = new Float32Array(sr * 0.4); let ph = 0;
-  for (let i = 0; i < kick.length; i++) { const t = i / sr; ph += 2 * Math.PI * (45 + 90 * Math.exp(-t * 30)) / sr; kick[i] = Math.sin(ph) * Math.exp(-t * 9); }
-  const snare = new Float32Array(sr * 0.25); for (let i = 0; i < snare.length; i++) { const t = i / sr; snare[i] = ((Math.random() * 2 - 1) * 0.7 + 0.5 * Math.sin(2 * Math.PI * 185 * t)) * Math.exp(-t * 18); }
-  const hat = new Float32Array(sr * 0.06); let pr = 0; for (let i = 0; i < hat.length; i++) { const r = Math.random() * 2 - 1; hat[i] = (r - pr) * Math.exp(-i / sr * 70); pr = r; }
-  for (let b = 0; b < 8; b++) { add(kick, b * beat, b % 4 === 2 ? 0.7 : 1); if (b % 2) add(snare, b * beat, 0.5); }
-  for (let e = 0; e < 16; e++) add(hat, e * beat / 2, e % 2 ? 0.18 : 0.3);
-  const line = [0, 7, 12, 9, 4, 7, 14, 12, 0, 7, 12, 16, 14, 12, 9, 7];
-  line.forEach((s, e) => add(render('pluck', 220 * 2 ** (s / 12), sr).getChannelData(0), e * beat / 2, 0.35));
-  normalise(L, 0.9);
-  const b = ctx.createBuffer(1, len, sr); b.getChannelData(0).set(L); return b;
+// The built-in sample: one conga hit, 0.35 s, made here (no files). Its numbers were measured
+// from a reference hit: a 244 Hz body that loses about 110 dB a second, partials near 408, 615 and
+// 814 Hz that die faster, a short slap of filtered noise on top, and a hair of pitch drop on the attack.
+function makeConga() {
+  const sr = ctx.sampleRate, len = Math.floor(sr * 0.35), d = new Float32Array(len);
+  const parts = [[244, 1, 12.7], [408, 0.2, 16], [615, 0.85, 24], [814, 0.3, 36]];
+  const ph = parts.map(() => 0);
+  let bp1 = 0, bp2 = 0;
+  const w = 2 * Math.sin(Math.PI * 1500 / sr), q = 0.8;   // state-variable band-pass for the slap
+  for (let i = 0; i < len; i++) {
+    const t = i / sr, bend = 1 + 0.03 * Math.exp(-t * 90), a = Math.min(1, t / 0.0008);
+    let v = 0;
+    parts.forEach(([f, g, k], j) => { ph[j] += 2 * Math.PI * f * bend / sr; v += g * Math.exp(-t * k) * Math.sin(ph[j]); });
+    const n = Math.random() * 2 - 1; bp2 += w * bp1; const hp = n - bp2 - q * bp1; bp1 += w * hp;
+    d[i] = a * (v + 0.45 * bp1 * Math.exp(-t * 140));
+  }
+  const fade = Math.floor(sr * 0.02); for (let i = 0; i < fade; i++) d[len - 1 - i] *= i / fade;
+  normalise(d, 0.9);
+  const b = ctx.createBuffer(1, len, sr); b.getChannelData(0).set(d); return b;
 }
 
 function hit(k, m, when) {
@@ -290,7 +295,13 @@ function hit(k, m, when) {
   // Pan toward the side the bob is heading: even crossings move left, odd ones right.
   if (pan) { pan.pan.value = (m % 2 ? 0.55 : -0.55) * (0.4 + 0.6 * k / (COUNT - 1)); g.connect(pan).connect(out); } else g.connect(out);
   const s = ctx.createBufferSource();
-  if (st.mode === 'loop' && loopBuf) {
+  if (st.mode === 'loop' && loopBuf && loopBuf.duration < 1) {
+    // A short sample is a one-shot: every pendulum plays all of it, pitched to its note, with the
+    // middle pendulum at the sample's own pitch.
+    s.buffer = loopBuf; s.playbackRate.value = freq(st.scale, k, +st.oct) / freq(st.scale, (COUNT - 1) / 2, +st.oct);
+    g.gain.value = 0.42; s.connect(g); s.start(when);
+  } else if (st.mode === 'loop' && loopBuf) {
+    // A longer sample is a loop: fifteen slices, one per pendulum.
     const slice = loopBuf.duration / COUNT, dur = Math.min(slice, 1.2), f = 0.004;
     s.buffer = loopBuf;
     g.gain.setValueAtTime(0, when); g.gain.linearRampToValueAtTime(0.42, when + f);
@@ -336,7 +347,7 @@ function setSpeed(v) {
 }
 
 async function play() {
-  if (!ctx) { setup(); builtinBuf = makeBuiltin(); loopBuf = userBuf || builtinBuf; ensureNotes(); release(); }
+  if (!ctx) { setup(); builtinBuf = makeConga(); loopBuf = userBuf || builtinBuf; ensureNotes(); release(); }
   ensureNotes();
   await ctx.resume();
   playing = true; clearInterval(timer); timer = setInterval(tick, 25); tick(); paint();
@@ -431,7 +442,7 @@ addEventListener('keydown', e => {
 
 async function loadFile(f) {
   if (!f) return;
-  if (!ctx) { setup(); builtinBuf = makeBuiltin(); ensureNotes(); release(); }
+  if (!ctx) { setup(); builtinBuf = makeConga(); ensureNotes(); release(); }
   try {
     userBuf = await ctx.decodeAudioData(await f.arrayBuffer());
     loopBuf = userBuf; st.mode = 'loop'; save();
@@ -449,7 +460,7 @@ addEventListener('dragleave', e => { if (!e.relatedTarget) frame.classList.remov
 addEventListener('drop', e => { e.preventDefault(); frame.classList.remove('drop'); loadFile(e.dataTransfer.files[0]); });
 
 // For checks from the console or a test: the formulas, plus a jump to any point of the cycle.
-window.pendulum = { period, crossing, pos, freq, setSpeed, get t() { return now(); }, CYCLE, COUNT, render: (v, f) => render(v, f, ctx.sampleRate),
+window.pendulum = { get sample() { return loopBuf; }, period, crossing, pos, freq, setSpeed, get t() { return now(); }, CYCLE, COUNT, render: (v, f) => render(v, f, ctx.sampleRate),
   get ctx() { return ctx; },
   seek(sec) { if (!ctx) return; release(); c0 = sec; a0 = ctx.currentTime; nextFrom(sec); } };
 
