@@ -1,0 +1,3 @@
+#!/bin/sh
+# Runs the repo guard on what is about to be committed. Turned on by tools/setup.sh.
+exec sh tools/guard.sh --staged

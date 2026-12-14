@@ -1,3 +1,57 @@
 # web-sketches
 
 browser sound toys - small Web Audio experiments, one page each, no build step.
+
+Each sketch is a single `index.html` in its own folder: open it in a browser and play. They are
+quick ideas that are fun to poke at: physics you can hear, patterns that write themselves.
+`index.html` at the top lists them all.
+
+![Pendulum wave](pendulum-wave/screenshot.png)
+
+**work in progress** - new sketches arrive as they are made; each one's README says how solid it is.
+
+## requirements
+- a current desktop or phone browser (tested in Chromium)
+
+## install
+Nothing to install. Clone the repo, or download one sketch's `index.html`, and open it.
+
+## sketches
+
+| Sketch | What it is |
+| --- | --- |
+| [pendulum-wave](pendulum-wave/) | Fifteen pendulums, each plays a note as it swings through the middle. One chord, a ripple, interlocking groups, then one chord again every 60 s. |
+
+## house style
+
+- Lots of white space, minimal text, icons over words. Some mystery is fine.
+- Colours and type follow Tonalist's house look: neutral OKLCH greys, Geist and Geist Mono,
+  pill tabs for one-of-a-few switches. Extra themes come from Tonalist's presets, built by its
+  core, never picked by hand.
+- Where a sound choice comes down to 2-3 options, the sketch gets a switch to try them all.
+- Every sketch lists its UI strings in its README.
+
+## checks
+
+```
+sh tools/guard.sh                       # personal details, em dashes, reference material
+node pendulum-wave/check.mjs            # a sketch's own check, where it has one (needs Playwright)
+```
+
+Once per clone: `sh tools/setup.sh` turns on the pre-commit hook that runs the guard on staged
+files. CI runs the guard on every pull request.
+
+## rules
+
+- Might go public: no personal details. No names, home paths, usernames or machine names. Say
+  "the maintainer" and `~/...`. The guard blocks home paths and any name listed in a gitignored
+  `.guard-private` file (or the `SKETCHES_GUARD_PRIVATE` CI secret).
+- Short hyphens, never em dashes.
+- No third-party material (samples, manuals, screenshots of other products) in the repo.
+- Every change goes through a pull request on its own branch.
+
+## credits
+- Colours and the house look come from Tonalist, the maintainer's OKLCH theme tool.
+- Type: [Geist and Geist Mono](https://vercel.com/font) by Vercel, loaded from Google Fonts, SIL Open Font License 1.1.
+- Icons drawn after [Lucide](https://lucide.dev), ISC licence.
+- Every sound is made in the page; there are no samples in the repo.

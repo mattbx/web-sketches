@@ -1,0 +1,418 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pendulum wave</title>
+<meta name="claude:search" content="A browser toy where fifteen pendulums of slightly different lengths swing side by side and each plays a note as it passes the middle. They start as one chord, ripple into interlocking groups and realign every sixty seconds. A loop mode plays slices of a sound file instead of notes. Minimal look on a white page with four colour themes to switch between, like a physics demo you can hear.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500&family=Geist+Mono:wght@400;500&display=swap">
+<style>
+/* Colours: Tonalist's house pair (docs-starter neutrals, apps/web/src/app/house-tokens.css). */
+:root{color-scheme:light dark;
+  --bg:light-dark(oklch(1 0 0),oklch(0.145 0 0));
+  --fg:light-dark(oklch(0.145 0 0),oklch(0.985 0 0));
+  --muted:light-dark(oklch(0.97 0 0),oklch(0.269 0 0));
+  --muted-fg:light-dark(oklch(0.54 0 0),oklch(0.708 0 0));
+  --border:light-dark(oklch(0.922 0 0),oklch(1 0 0 / 10%));
+  --ring:light-dark(oklch(0.708 0 0),oklch(0.556 0 0));
+  --chip:light-dark(oklch(1 0 0),oklch(0.371 0 0));
+  --accent:var(--fg);
+  --radius:0.625rem}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+/* Four Tonalist presets, built by @tonalist/core (Theme.build, main 02ccbf3): page = bg, ink = text strong,
+   tracks = surface, quiet text = text dim, rails = line, rings = line strong, chips = raised, hits = accent.
+   Moss's line sits high on its ladder (its raised step is big), so its rails use a quieter grey. */
+:root[data-pal=linen]{color-scheme:light;--bg:oklch(0.920 0.0040 304);--fg:oklch(0.220 0.0060 304);--muted:oklch(0.955 0.0040 304);--muted-fg:oklch(0.514 0.0052 304);--border:oklch(0.880 0.0041 304);--ring:oklch(0.830 0.0043 304);--chip:oklch(0.990 0.0040 304);--accent:oklch(0.620 0.1400 60)}
+:root[data-pal=sage]{color-scheme:light;--bg:oklch(0.880 0.0220 127);--fg:oklch(0.300 0.0160 129);--muted:oklch(0.910 0.0220 127);--muted-fg:oklch(0.544 0.0185 128.2);--border:oklch(0.830 0.0215 127.2);--ring:oklch(0.790 0.0211 127.3);--chip:oklch(0.940 0.0220 127);--accent:oklch(0.450 0.0600 228)}
+:root[data-pal=moss]{color-scheme:dark;--bg:oklch(0.174 0.0040 286);--fg:oklch(0.800 0.0130 186);--muted:oklch(0.218 0.0046 279);--muted-fg:oklch(0.537 0.0092 228);--border:oklch(0.270 0.0060 260);--ring:oklch(0.489 0.0085 235.7);--chip:oklch(0.399 0.0072 250.1);--accent:oklch(0.655 0.1110 147)}
+:root[data-pal=violet]{color-scheme:dark;--bg:oklch(0.244 0.0100 304);--fg:oklch(0.830 0.0020 304);--muted:oklch(0.281 0.0095 304);--muted-fg:oklch(0.584 0.0054 304);--border:oklch(0.358 0.0084 304);--ring:oklch(0.408 0.0078 304);--chip:oklch(0.308 0.0091 304);--accent:oklch(0.620 0.2000 292)}
+body{transition:background-color .4s,color .4s}
+header{display:flex;justify-content:space-between;align-items:center;gap:16px}
+.pals{display:flex;gap:10px}
+.pals button{width:12px;height:12px;padding:0;border-radius:50%;cursor:pointer;border:1px solid var(--border);
+  background:linear-gradient(135deg,var(--a) 50%,var(--b) 50%);position:relative}
+.pals button::after{content:"";position:absolute;inset:-8px}
+.pals button[aria-pressed=true]{outline:1px solid var(--fg);outline-offset:3px}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--fg);font:400 13px/1.45 Geist,system-ui,-apple-system,sans-serif;
+  -webkit-font-smoothing:antialiased;overflow-x:clip;font-variant-numeric:tabular-nums}
+main{min-height:100%;display:grid;grid-template-rows:auto 1fr auto;padding:clamp(20px,4vw,40px)}
+.mark{font-size:13px;color:var(--muted-fg);display:flex;align-items:center;gap:8px}
+.mark svg{width:14px;height:14px}
+.stage{display:grid;place-items:center;padding-block:clamp(32px,8vh,96px)}
+.frame{width:min(100%,640px);border-radius:var(--radius);outline:1px dashed transparent;outline-offset:16px;transition:outline-color .2s}
+.frame.drop{outline-color:var(--ring)}
+canvas{display:block;width:100%;aspect-ratio:16/10;cursor:pointer}
+.time{position:relative;margin:28px 6% 0}
+.clock{position:absolute;right:calc(100% + 12px);top:-8px;font:400 11px "Geist Mono",ui-monospace,monospace;color:var(--muted-fg)}
+.bar{position:relative;height:1px;background:var(--border)}
+.bar i{position:absolute;top:-3px;width:1px;height:7px;background:var(--border)}
+.bar b{position:absolute;inset:0 auto 0 0;background:var(--fg);width:0}
+.dock{display:flex;flex-wrap:wrap;gap:10px 16px;justify-content:center;align-items:center}
+.btn{display:inline-grid;place-items:center;width:32px;height:32px;border:0;border-radius:calc(var(--radius)*.8);
+  background:transparent;color:var(--fg);cursor:pointer;transition:background .15s}
+.btn:hover{background:var(--muted)}
+.btn:active{translate:0 1px}
+.btn svg{width:16px;height:16px}
+.btn.main{background:var(--fg);color:var(--bg)}
+.btn.main:hover{background:color-mix(in oklch,var(--fg) 80%,transparent)}
+.tabs{display:inline-flex;height:32px;padding:3px;border-radius:var(--radius);background:var(--muted);gap:0}
+.tabs button{border:0;background:transparent;color:var(--muted-fg);border-radius:calc(var(--radius)*.8);
+  padding:0 10px;font:400 11px "Geist Mono",ui-monospace,monospace;cursor:pointer;display:inline-grid;place-items:center;min-width:32px}
+.tabs button svg{width:14px;height:14px}
+.tabs button:hover{color:var(--fg)}
+.tabs button[aria-pressed=true]{background:var(--chip);color:var(--fg);box-shadow:0 1px 2px oklch(0 0 0 / 8%)}
+.group{display:inline-flex;gap:6px;align-items:center}
+.tabs button.frac{font:400 15px Geist,system-ui,sans-serif}
+@media (max-width:600px){.sep{display:none}}
+.tabs .ico{display:inline-grid;place-items:center;width:24px;color:var(--muted-fg)}.tabs .ico svg{width:13px;height:13px}
+.sep{width:1px;height:16px;background:var(--border)}
+button:focus-visible{outline:2px solid var(--ring);outline-offset:2px}
+[hidden]{display:none!important}
+.probe{position:absolute;width:0;height:0;overflow:hidden}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+  <header>
+  <div class="mark"><svg viewBox="0 0 16 16" aria-hidden="true"><g fill="currentColor"><circle cx="3" cy="3" r="1.3"/><circle cx="6" cy="6" r="1.3"/><circle cx="9.5" cy="9" r="1.3"/><circle cx="7" cy="12" r="1.3"/><circle cx="12.5" cy="13.5" r="1.3"/></g></svg>Pendulum wave</div>
+  <div class="pals" role="group" aria-label="Theme" id="pals">
+    <button data-v="house" aria-label="House" style="--a:#fff;--b:#1a1a1a"></button>
+    <button data-v="linen" aria-label="Linen" style="--a:oklch(0.920 0.0040 304);--b:oklch(0.620 0.1400 60)"></button>
+    <button data-v="sage" aria-label="Sage" style="--a:oklch(0.880 0.0220 127);--b:oklch(0.450 0.0600 228)"></button>
+    <button data-v="moss" aria-label="Moss" style="--a:oklch(0.174 0.0040 286);--b:oklch(0.655 0.1110 147)"></button>
+    <button data-v="violet" aria-label="Drift violet" style="--a:oklch(0.244 0.0100 304);--b:oklch(0.620 0.2000 292)"></button>
+  </div>
+  </header>
+
+  <section class="stage">
+    <div class="frame" id="frame">
+      <canvas id="cv" aria-label="Fifteen pendulums"></canvas>
+      <div class="time"><span class="clock" id="clock">0</span><div class="bar" id="bar"><i style="left:33.333%"></i><i style="left:50%"></i><i style="left:66.667%"></i><b id="fill"></b></div></div>
+    </div>
+  </section>
+
+  <nav class="dock" aria-label="Controls">
+    <div class="group">
+      <button class="btn main" id="play" aria-label="Play"><svg viewBox="0 0 24 24" fill="currentColor" id="ico-play"><path d="M7 4.5v15l12-7.5z"/></svg><svg viewBox="0 0 24 24" fill="currentColor" id="ico-pause" hidden><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg></button>
+      <button class="btn" id="reset" aria-label="Release again"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg></button>
+    </div>
+    <div class="tabs" role="group" aria-label="Speed" id="speed">
+      <span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 14 4-4"/><path d="M3.34 19a10 10 0 1 1 17.32 0"/></svg></span>
+      <button data-v="0.25" class="frac">¼</button><button data-v="0.5" class="frac">½</button><button data-v="1">1</button><button data-v="2">2</button>
+    </div>
+    <span class="sep"></span>
+    <div class="tabs" role="group" aria-label="Source" id="mode">
+      <button data-v="notes" aria-label="Notes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg></button>
+      <button data-v="loop" aria-label="Loop"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 13a2 2 0 0 0 2-2V7a2 2 0 0 1 4 0v13a2 2 0 0 0 4 0V4a2 2 0 0 1 4 0v13a2 2 0 0 0 4 0v-4a2 2 0 0 1 2-2"/></svg></button>
+    </div>
+    <div class="tabs" role="group" aria-label="Voice" id="voice">
+      <button data-v="pluck">pluck</button><button data-v="bell">bell</button><button data-v="glass">glass</button>
+    </div>
+    <div class="tabs" role="group" aria-label="Scale" id="scale">
+      <button data-v="major">major</button><button data-v="minor">minor</button><button data-v="partials">partials</button>
+    </div>
+    <div class="tabs" role="group" aria-label="Octaves" id="oct">
+      <span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m7 15 5 5 5-5"/><path d="m7 9 5-5 5 5"/></svg></span>
+      <button data-v="1">1</button><button data-v="2">2</button><button data-v="3">3</button><button data-v="4">4</button>
+    </div>
+    <div class="group" id="loopctl" hidden>
+      <button class="btn" id="open" aria-label="Load a sound file"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m17 8-5-5-5 5"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/></svg></button>
+      <button class="btn" id="builtin" aria-label="Built-in loop" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
+      <input type="file" id="file" accept="audio/*" hidden>
+    </div>
+  </nav>
+</main>
+<div class="probe" aria-hidden="true"><span id="p-fg" style="color:var(--fg)"></span><span id="p-mu" style="color:var(--muted-fg)"></span><span id="p-bd" style="color:var(--border)"></span><span id="p-rg" style="color:var(--ring)"></span><span id="p-ac" style="color:var(--accent)"></span></div>
+
+<script>
+{
+/* ---------- The maths ----------
+   Pendulum k (0..14) swings 51 + k times in CYCLE seconds, so its period is CYCLE / (51 + k).
+   x = cos(2 pi t / T): every bob starts at the right-hand end, released together.
+   It passes the middle when cos = 0, at t = T (1/4 + m/2), m = 0, 1, 2...
+   Whole counts in the same CYCLE mean all bobs are back at the start at exactly CYCLE,
+   in two opposite groups at CYCLE/2 (even counts right, odd left) and three at CYCLE/3. */
+const CYCLE = 60, COUNT = 15, BASE = 51;
+const period = k => CYCLE / (BASE + k);
+const crossing = (k, m) => period(k) * (0.25 + m / 2);
+const pos = (k, t) => Math.cos(2 * Math.PI * t / period(k));
+
+const SCALES = {
+  major: { steps: [0, 2, 4, 7, 9], root: 130.81 },      // major pentatonic from C3
+  minor: { steps: [0, 3, 5, 7, 10], root: 110.0 },      // minor pentatonic from A2
+  partials: { harmonic: true, root: 65.41 }             // harmonics 2..16 of C2
+};
+// Octave range, like an arpeggiator's: the fifteen pendulums are spread evenly from the bottom
+// to the top of 1-4 octaves, longest pendulum lowest. 3 octaves is one note each (5 x 3 = 15);
+// fewer octaves double notes up, more skip some. Partials do the same over harmonics 2 to 2 x 2^oct.
+function freq(scale, k, oct = 3) {
+  const s = SCALES[scale], x = k / (COUNT - 1);
+  if (s.harmonic) return s.root * Math.round(2 + x * (2 * 2 ** oct - 2));
+  const deg = Math.round(x * (5 * oct - 1)), o = Math.floor(deg / 5);
+  const root = s.root * 2 ** Math.floor((3 - oct) / 2);   // keeps the range round the middle of the keyboard
+  return root * 2 ** ((s.steps[deg % 5] + 12 * o) / 12);
+}
+
+/* ---------- Settings, kept in this browser ---------- */
+const store = (() => { try { return JSON.parse(localStorage.getItem('pendulum-wave') || '{}'); } catch { return {}; } })();
+const st = { pal: store.pal || 'house', mode: store.mode || 'notes', voice: store.voice || 'glass', scale: store.scale || 'major', oct: store.oct || '3', speed: store.speed || '1' };
+const save = () => { try { localStorage.setItem('pendulum-wave', JSON.stringify(st)); } catch {} };
+
+/* ---------- Audio ---------- */
+let ctx = null, out = null, playing = false, timer = 0;
+// Cycle time runs at `speed` x audio time: cyc(a) = c0 + speed (a - a0). A speed change re-anchors
+// (c0, a0) at the present moment, so the pendulums keep their places and only their pace changes.
+let c0 = 0, a0 = 0, speed = +st.speed;
+const cyc = a => c0 + speed * (a - a0), aud = c => a0 + (c - c0) / speed;
+let next = new Array(COUNT).fill(0);          // next crossing index per pendulum
+const hits = Array.from({ length: COUNT }, () => []);  // scheduled crossing times (cycle seconds), for the picture
+let live = [];                                  // scheduled nodes, so a release can cancel ones not yet sounding
+let notes = null, notesKey = '', loopBuf = null, builtinBuf = null, userBuf = null;
+
+function setup() {
+  ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' });
+  const comp = ctx.createDynamicsCompressor();
+  comp.threshold.value = -14; comp.ratio.value = 3; comp.attack.value = 0.005; comp.release.value = 0.2;
+  out = ctx.createGain(); out.gain.value = 0.9;
+  const dry = ctx.createGain(), wet = ctx.createGain(), verb = ctx.createConvolver();
+  dry.gain.value = 1; wet.gain.value = 0.22; verb.buffer = room(2.4);
+  out.connect(dry).connect(comp); out.connect(verb).connect(wet).connect(comp);
+  comp.connect(ctx.destination);
+}
+
+// A small room: decaying stereo noise, so the plucks have some air around them.
+function room(sec) {
+  const sr = ctx.sampleRate, n = Math.floor(sr * sec), b = ctx.createBuffer(2, n, sr);
+  for (let c = 0; c < 2; c++) { const d = b.getChannelData(c); let lp = 0;
+    for (let i = 0; i < n; i++) { lp += 0.35 * ((Math.random() * 2 - 1) - lp); d[i] = lp * Math.exp(-5 * i / n) * (1 - Math.exp(-i / (sr * 0.004))); } }
+  return b;
+}
+
+function normalise(d, peak) { let m = 0; for (const v of d) m = Math.max(m, Math.abs(v)); if (m) for (let i = 0; i < d.length; i++) d[i] *= peak / m; }
+
+// One buffer per pendulum: rendered once per voice and scale, then every hit is a buffer source.
+function render(voice, f, sr) {
+  const len = Math.floor(sr * (voice === 'bell' ? 3 : voice === 'glass' ? 2.2 : 1.8));
+  const d = new Float32Array(len);
+  if (voice === 'pluck') {
+    // Karplus-Strong: a burst of noise round a delay one period long, averaged each pass,
+    // so the highs die first, like a plucked string.
+    // The loop is n - 0.5 samples long (the average reads one old sample and one a sample newer).
+    // A first-order allpass adds the missing fraction dl, so the top notes stay in tune.
+    const total = sr / f, n = Math.floor(total + 0.4), dl = total + 0.5 - n, C = (1 - dl) / (1 + dl);
+    const line = new Float32Array(n);
+    let lp = 0; for (let i = 0; i < n; i++) { lp += 0.6 * ((Math.random() * 2 - 1) - lp); line[i] = lp; }
+    const decay = 0.996 - Math.min(0.006, f / 200000);
+    let ax = 0, ay = 0;
+    for (let i = 0; i < len; i++) {
+      const j = i % n, avg = decay * 0.5 * (line[j] + line[(j + 1) % n]);
+      const y = C * avg + ax - C * ay; ax = avg; ay = y;
+      d[i] = line[j]; line[j] = y;
+    }
+  } else if (voice === 'bell') {
+    // A struck bar: a strong fundamental and a few inharmonic partials that die faster the higher they are.
+    const parts = [[1, 1, 1.4], [2.01, 0.45, 2.6], [2.76, 0.32, 3.4], [5.4, 0.16, 6], [8.93, 0.08, 9]];
+    for (let i = 0; i < len; i++) { const t = i / sr, a = Math.min(1, t / 0.0015); let v = 0;
+      for (const [r, g, k] of parts) if (f * r < sr * 0.45) v += g * Math.exp(-t * k) * Math.sin(2 * Math.PI * f * r * t);
+      d[i] = a * v; }
+  } else {
+    // Glass: a sine with a quiet, quicker partial up high, soft on the attack.
+    for (let i = 0; i < len; i++) { const t = i / sr, a = Math.min(1, t / 0.006);
+      d[i] = a * (Math.exp(-t * 2.2) * Math.sin(2 * Math.PI * f * t) + 0.18 * Math.exp(-t * 7) * Math.sin(2 * Math.PI * f * 4.02 * t)); }
+  }
+  const fade = Math.floor(sr * 0.05); for (let i = 0; i < fade; i++) d[len - 1 - i] *= i / fade;
+  normalise(d, 0.9);
+  const b = ctx.createBuffer(1, len, sr); b.getChannelData(0).set(d); return b;
+}
+function ensureNotes() {
+  const key = st.voice + '/' + st.scale + '/' + st.oct;
+  if (key === notesKey) return;
+  notes = Array.from({ length: COUNT }, (_, k) => render(st.voice, freq(st.scale, k, +st.oct), ctx.sampleRate));
+  notesKey = key;
+}
+
+// The built-in loop: 4 s, 120 bpm, two bars of kick, snare, hats and a pluck line. Made here, no files.
+function makeBuiltin() {
+  const sr = ctx.sampleRate, len = sr * 4, L = new Float32Array(len), beat = 0.5;
+  const add = (src, at, g) => { const o = Math.floor(at * sr); for (let i = 0; i < src.length && o + i < len; i++) L[o + i] += src[i] * g; };
+  const kick = new Float32Array(sr * 0.4); let ph = 0;
+  for (let i = 0; i < kick.length; i++) { const t = i / sr; ph += 2 * Math.PI * (45 + 90 * Math.exp(-t * 30)) / sr; kick[i] = Math.sin(ph) * Math.exp(-t * 9); }
+  const snare = new Float32Array(sr * 0.25); for (let i = 0; i < snare.length; i++) { const t = i / sr; snare[i] = ((Math.random() * 2 - 1) * 0.7 + 0.5 * Math.sin(2 * Math.PI * 185 * t)) * Math.exp(-t * 18); }
+  const hat = new Float32Array(sr * 0.06); let pr = 0; for (let i = 0; i < hat.length; i++) { const r = Math.random() * 2 - 1; hat[i] = (r - pr) * Math.exp(-i / sr * 70); pr = r; }
+  for (let b = 0; b < 8; b++) { add(kick, b * beat, b % 4 === 2 ? 0.7 : 1); if (b % 2) add(snare, b * beat, 0.5); }
+  for (let e = 0; e < 16; e++) add(hat, e * beat / 2, e % 2 ? 0.18 : 0.3);
+  const line = [0, 7, 12, 9, 4, 7, 14, 12, 0, 7, 12, 16, 14, 12, 9, 7];
+  line.forEach((s, e) => add(render('pluck', 220 * 2 ** (s / 12), sr).getChannelData(0), e * beat / 2, 0.35));
+  normalise(L, 0.9);
+  const b = ctx.createBuffer(1, len, sr); b.getChannelData(0).set(L); return b;
+}
+
+function hit(k, m, when) {
+  const g = ctx.createGain(), pan = ctx.createStereoPanner ? ctx.createStereoPanner() : null;
+  // Pan toward the side the bob is heading: even crossings move left, odd ones right.
+  if (pan) { pan.pan.value = (m % 2 ? 0.55 : -0.55) * (0.4 + 0.6 * k / (COUNT - 1)); g.connect(pan).connect(out); } else g.connect(out);
+  const s = ctx.createBufferSource();
+  if (st.mode === 'loop' && loopBuf) {
+    const slice = loopBuf.duration / COUNT, dur = Math.min(slice, 1.2), f = 0.004;
+    s.buffer = loopBuf;
+    g.gain.setValueAtTime(0, when); g.gain.linearRampToValueAtTime(0.42, when + f);
+    g.gain.setValueAtTime(0.42, when + dur - f); g.gain.linearRampToValueAtTime(0, when + dur);
+    s.connect(g); s.start(when, k * slice, dur);
+  } else {
+    s.buffer = notes[k]; g.gain.value = st.scale === 'partials' ? 0.2 : 0.24;
+    s.connect(g); s.start(when);
+  }
+  live.push({ s, when, g });
+}
+
+function tick() {
+  const horizon = cyc(ctx.currentTime + 0.15);
+  for (let k = 0; k < COUNT; k++) {
+    let t;
+    while ((t = crossing(k, next[k])) < horizon) {
+      const when = aud(t);
+      if (when >= ctx.currentTime - 0.01) { hit(k, next[k], Math.max(when, ctx.currentTime)); hits[k].push(t); }
+      if (hits[k].length > 6) hits[k].shift();
+      next[k]++;
+    }
+  }
+  const now = ctx.currentTime;
+  live = live.filter(n => n.when > now - 3);
+}
+
+function cancelFuture() {
+  const now = ctx.currentTime;
+  for (const n of live) if (n.when > now) { try { n.s.stop(); } catch {} n.g.disconnect(); }
+  live = live.filter(n => n.when <= now);
+}
+// First crossing after cycle time c, for every pendulum.
+function nextFrom(c) { for (let k = 0; k < COUNT; k++) next[k] = Math.max(0, Math.ceil((c / period(k) - 0.25) * 2)); }
+function release() {
+  // Let go of all fifteen again from the start, cancelling hits that haven't sounded yet.
+  cancelFuture(); live = []; next.fill(0); hits.forEach(h => h.length = 0);
+  c0 = 0; a0 = ctx.currentTime + 0.08;
+}
+function setSpeed(v) {
+  if (ctx) { const a = ctx.currentTime, c = Math.max(0, cyc(a)); cancelFuture(); c0 = c; a0 = a; nextFrom(c); }
+  speed = v; if (ctx && playing) tick();
+}
+
+async function play() {
+  if (!ctx) { setup(); builtinBuf = makeBuiltin(); loopBuf = userBuf || builtinBuf; ensureNotes(); release(); }
+  ensureNotes();
+  await ctx.resume();
+  playing = true; clearInterval(timer); timer = setInterval(tick, 25); tick(); paint();
+}
+async function pause() { playing = false; clearInterval(timer); if (ctx) await ctx.suspend(); paint(); }
+
+/* ---------- Picture ---------- */
+const cv = document.getElementById('cv'), g2 = cv.getContext('2d');
+const col = { fg: '#111', mu: '#888', bd: '#eee', rg: '#aaa', ac: '#111' };
+function readColours() {
+  for (const [k, id] of [['fg', 'p-fg'], ['mu', 'p-mu'], ['bd', 'p-bd'], ['rg', 'p-rg'], ['ac', 'p-ac']]) col[k] = getComputedStyle(document.getElementById(id)).color;
+}
+function size() { const r = cv.getBoundingClientRect(), dpr = Math.min(2, devicePixelRatio || 1);
+  cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr); g2.setTransform(dpr, 0, 0, dpr, 0, 0); }
+new ResizeObserver(() => { size(); draw(); }).observe(cv);
+new MutationObserver(() => { readColours(); draw(); }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'class', 'data-pal'] });
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { readColours(); draw(); });
+
+function now() {
+  if (!ctx) return 0;
+  const lat = ctx.outputLatency || ctx.baseLatency || 0;   // draw what is being heard, not what is queued
+  return Math.max(0, cyc(ctx.currentTime - lat));
+}
+
+const clockEl = document.getElementById('clock'), fillEl = document.getElementById('fill');
+function draw() {
+  const W = cv.clientWidth, H = cv.clientHeight; if (!W) return;
+  const t = now(), padX = Math.max(14, W * 0.06), padY = H * 0.06;
+  const cx = W / 2, A = W / 2 - padX, rowH = (H - 2 * padY) / COUNT, r = Math.max(2.5, Math.min(6, rowH * 0.26));
+  g2.clearRect(0, 0, W, H);
+  // The middle, where every bob sounds.
+  g2.strokeStyle = col.bd; g2.lineWidth = 1;
+  g2.beginPath(); g2.moveTo(Math.round(cx) + 0.5, padY * 0.4); g2.lineTo(Math.round(cx) + 0.5, H - padY * 0.4); g2.stroke();
+  for (let k = 0; k < COUNT; k++) {
+    const y = padY + rowH * (k + 0.5), x = cx + A * pos(k, t);
+    // Rail
+    g2.strokeStyle = col.bd; g2.beginPath(); g2.moveTo(cx - A, Math.round(y) + 0.5); g2.lineTo(cx + A, Math.round(y) + 0.5); g2.stroke();
+    // Last crossing: a ring that opens out from the middle, and the bob swells for a moment.
+    let age = Infinity; for (const h of hits[k]) if (h <= t) age = Math.min(age, (t - h) / speed);
+    if (age < 0.45) { const a = 1 - age / 0.45;
+      g2.globalAlpha = a * a * 0.45; g2.strokeStyle = col.rg; g2.beginPath(); g2.arc(cx, y, r + age * 70, 0, Math.PI * 2); g2.stroke(); g2.globalAlpha = 1; }
+    const swell = age < 0.25 ? 1 + 0.7 * (1 - age / 0.25) : 1;
+    g2.fillStyle = age < 0.25 ? col.ac : col.mu;
+    g2.beginPath(); g2.arc(x, y, r * swell, 0, Math.PI * 2); g2.fill();
+  }
+  const c = t % CYCLE;
+  clockEl.textContent = Math.floor(c);
+  fillEl.style.width = (c / CYCLE * 100) + '%';
+}
+let raf = 0;
+function paint() { cancelAnimationFrame(raf); const loop = () => { draw(); if (playing) raf = requestAnimationFrame(loop); }; loop(); }
+
+/* ---------- Controls ---------- */
+const $ = id => document.getElementById(id);
+function tabs(id, key, after) {
+  const el = $(id), sync = () => el.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === st[key])));
+  el.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; st[key] = b.dataset.v; save(); sync(); after && after(); });
+  sync();
+}
+function showMode() {
+  const loop = st.mode === 'loop';
+  $('voice').hidden = loop; $('scale').hidden = loop; $('oct').hidden = loop; $('loopctl').hidden = !loop; $('builtin').hidden = !userBuf;
+}
+const showPal = () => st.pal === 'house' ? document.documentElement.removeAttribute('data-pal') : document.documentElement.setAttribute('data-pal', st.pal);
+tabs('pals', 'pal', showPal); showPal();
+tabs('mode', 'mode', showMode);
+tabs('voice', 'voice', () => ctx && ensureNotes());
+tabs('scale', 'scale', () => ctx && ensureNotes());
+tabs('oct', 'oct', () => ctx && ensureNotes());
+tabs('speed', 'speed', () => setSpeed(+st.speed));
+showMode();
+
+function setPlayIcon() { $('ico-play').toggleAttribute('hidden', playing); $('ico-pause').toggleAttribute('hidden', !playing); $('play').setAttribute('aria-label', playing ? 'Pause' : 'Play'); }
+async function toggle() { if (playing) await pause(); else await play(); setPlayIcon(); }
+$('play').addEventListener('click', toggle);
+cv.addEventListener('click', toggle);
+$('reset').addEventListener('click', async () => { if (!ctx) { await play(); setPlayIcon(); return; } release(); if (!playing) { await play(); setPlayIcon(); } });
+addEventListener('keydown', e => {
+  if (e.target.closest && e.target.closest('input')) return;
+  if (e.code === 'Space') { e.preventDefault(); toggle(); }
+  else if (e.key === 'r' && !e.metaKey && !e.ctrlKey) $('reset').click();
+});
+
+async function loadFile(f) {
+  if (!f) return;
+  if (!ctx) { setup(); builtinBuf = makeBuiltin(); ensureNotes(); release(); }
+  try {
+    userBuf = await ctx.decodeAudioData(await f.arrayBuffer());
+    loopBuf = userBuf; st.mode = 'loop'; save();
+    $('mode').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === 'loop')));
+    showMode();
+    if (!playing) { await play(); setPlayIcon(); }
+  } catch { $('frame').animate([{ transform: 'translateX(0)' }, { transform: 'translateX(-4px)' }, { transform: 'translateX(4px)' }, { transform: 'translateX(0)' }], 240); }
+}
+$('open').addEventListener('click', () => $('file').click());
+$('file').addEventListener('change', e => loadFile(e.target.files[0]));
+$('builtin').addEventListener('click', () => { userBuf = null; loopBuf = builtinBuf; showMode(); });
+const frame = $('frame');
+addEventListener('dragover', e => { e.preventDefault(); frame.classList.add('drop'); });
+addEventListener('dragleave', e => { if (!e.relatedTarget) frame.classList.remove('drop'); });
+addEventListener('drop', e => { e.preventDefault(); frame.classList.remove('drop'); loadFile(e.dataTransfer.files[0]); });
+
+// For checks from the console or a test: the formulas, plus a jump to any point of the cycle.
+window.pendulum = { period, crossing, pos, freq, setSpeed, get t() { return now(); }, CYCLE, COUNT, render: (v, f) => render(v, f, ctx.sampleRate),
+  get ctx() { return ctx; },
+  seek(sec) { if (!ctx) return; release(); c0 = sec; a0 = ctx.currentTime; nextFrom(sec); } };
+
+readColours(); size(); draw();
+document.fonts && document.fonts.ready.then(() => { readColours(); draw(); });
+}
+</script>
+</body>
+</html>
