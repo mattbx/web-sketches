@@ -9,6 +9,9 @@
 (() => {
   const KEY = 'web-sketches:transition';
   const EFFECTS = ['fade', 'slide', 'push', 'zoom', 'iris', 'wipe', 'bands', 'stack', 'flow', 'chop'];
+  // The effects a navigation picks from. Only the iris for now: every sketch has a coloured
+  // page, never white, so the circle reads against the white gallery.
+  const PLAYING = ['iris'];
 
   // Curves: arrive fast and settle, leave quickly, and an even in-out for moves.
   const OUT = 'cubic-bezier(.22,1,.36,1)';
@@ -101,7 +104,7 @@
     const to = e.activation?.entry?.url;
     const back = to ? depth(to) < depth(location.href) : e.activation?.navigationType === 'traverse';
     const prev = read().effect;
-    const choices = EFFECTS.filter(n => n !== prev);
+    const choices = PLAYING.length > 1 ? PLAYING.filter(n => n !== prev) : PLAYING;
     const name = choices[Math.floor(Math.random() * choices.length)];
     const plan = { effect: name, back, x: point?.x, y: point?.y, w: innerWidth, h: innerHeight, at: Date.now() };
     try { sessionStorage.setItem(KEY, JSON.stringify(plan)); } catch {}

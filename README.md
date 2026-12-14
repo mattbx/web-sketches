@@ -8,11 +8,12 @@ quick ideas that are fun to poke at: physics you can hear, patterns that write t
 name and a short line), from the `sketches` list in that file, under the title "web audio
 experiments". It is hosted on Vercel as plain static files, with no build step.
 
-Moving between the gallery and a sketch plays a page transition picked at random from ten
-(fade, slide, push, zoom, iris, wipe, bands, stack, flow, chop), forward into a sketch and back
-out of it. `transition.js` does it with the browser's cross-document view transitions; each page
-loads it in `<head>` beside `@view-transition { navigation: auto; }`. Browsers without them
-just change page, and reduced motion gets a short crossfade.
+Moving between the gallery and a sketch plays an iris: the next page opens in a circle from
+where you clicked. `transition.js` does it with the browser's cross-document view transitions;
+each page loads it in `<head>` beside `@view-transition { navigation: auto; }`. It holds nine
+more effects (fade, slide, push, zoom, wipe, bands, stack, flow, chop) and can pick one at
+random per navigation; `PLAYING` lists the ones in use (only the iris for now). Browsers without
+view transitions just change page, and reduced motion gets a short crossfade.
 
 ![Pendulum wave](pendulum-wave/screenshot.png)
 
@@ -33,7 +34,9 @@ Nothing to install. Clone the repo, or download one sketch's `index.html`, and o
 ## house style
 
 - Lots of white space, minimal text, icons over words. Some mystery is fine.
-- Colours and type follow Tonalist's house look: neutral OKLCH greys, Geist and Geist Mono,
+- The gallery is white. A sketch never is: its default theme has a coloured or dark page
+  (Pendulum wave opens in Drift violet), so the iris between pages reads.
+- Colours and type follow Tonalist's house look: OKLCH colours, Geist and Geist Mono,
   pill tabs for one-of-a-few switches. Extra themes come from Tonalist's presets, built by its
   core, never picked by hand.
 - Where a sound choice comes down to 2-3 options, the sketch gets a switch to try them all.

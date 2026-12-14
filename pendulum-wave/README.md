@@ -35,7 +35,7 @@ the page to swing your own loop.
 | Voice | pluck (Karplus-Strong, allpass-tuned), bell (struck bar, inharmonic partials), glass (sine with a quiet high partial) | glass |
 | Scale | major pentatonic, minor pentatonic, partials (harmonics of C2) | major |
 | Octaves | 1 to 4, like an arpeggiator's range: the pendulums spread evenly from bottom to top. 3 gives one note each. | 3 |
-| Theme | House (follows light or dark), Linen, Sage, Moss, Drift violet | House |
+| Theme | Linen, Sage, Moss, Drift violet | Drift violet |
 
 The loop source is a built-in 4 s beat made in the page, or any file you drop or load.
 The extra themes are Tonalist presets built by its core (`Theme.build`); Moss's rails are
@@ -51,7 +51,7 @@ Visible: `Pendulum wave`, `what is this?`, the notes (`what`, `why`, `try` and a
 paragraph under each, in the page), `pluck`, `bell`, `glass`, `major`, `minor`, `partials`, `1` to `4`,
 `1/4` and `1/2` (as fraction glyphs), the cycle seconds.
 Screen-reader labels: All experiments (the back arrow), Play, Pause, Release again, Source, Notes, Loop, Voice, Scale, Octaves,
-Speed, Load a sound file, Built-in loop, Theme, House, Linen, Sage, Moss, Drift violet,
+Speed, Load a sound file, Built-in loop, Theme, Linen, Sage, Moss, Drift violet,
 Fifteen pendulums.
 
 ## Check

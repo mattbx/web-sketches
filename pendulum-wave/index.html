@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-pal="violet">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -11,7 +11,8 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500&family=Geist+Mono:wght@400;500&display=swap">
 <style>
 @view-transition{navigation:auto}
-/* Colours: Tonalist's house pair (docs-starter neutrals, apps/web/src/app/house-tokens.css). */
+/* Fallback colours: Tonalist's house pair (docs-starter neutrals). The page always sets a preset below
+   (Drift violet by default): a sketch never sits on white, so the iris transition reads against the gallery. */
 :root{color-scheme:light dark;
   --bg:light-dark(oklch(1 0 0),oklch(0.145 0 0));
   --fg:light-dark(oklch(0.145 0 0),oklch(0.985 0 0));
@@ -103,7 +104,6 @@ button:focus-visible{outline:2px solid var(--ring);outline-offset:2px}
   <div class="mark"><a class="back" href="../" aria-label="All experiments"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg></a>Pendulum wave</div>
   <div class="right">
   <div class="pals" role="group" aria-label="Theme" id="pals">
-    <button data-v="house" aria-label="House" style="--a:#fff;--b:#1a1a1a"></button>
     <button data-v="linen" aria-label="Linen" style="--a:oklch(0.920 0.0040 304);--b:oklch(0.620 0.1400 60)"></button>
     <button data-v="sage" aria-label="Sage" style="--a:oklch(0.880 0.0220 127);--b:oklch(0.450 0.0600 228)"></button>
     <button data-v="moss" aria-label="Moss" style="--a:oklch(0.174 0.0040 286);--b:oklch(0.655 0.1110 147)"></button>
@@ -193,7 +193,7 @@ function freq(scale, k, oct = 3) {
 
 /* ---------- Settings, kept in this browser ---------- */
 const store = (() => { try { return JSON.parse(localStorage.getItem('pendulum-wave') || '{}'); } catch { return {}; } })();
-const st = { pal: store.pal || 'house', mode: store.mode || 'notes', voice: store.voice || 'glass', scale: store.scale || 'major', oct: store.oct || '3', speed: store.speed || '1' };
+const st = { pal: ['linen', 'sage', 'moss', 'violet'].includes(store.pal) ? store.pal : 'violet', mode: store.mode || 'notes', voice: store.voice || 'glass', scale: store.scale || 'major', oct: store.oct || '3', speed: store.speed || '1' };
 const save = () => { try { localStorage.setItem('pendulum-wave', JSON.stringify(st)); } catch {} };
 
 /* ---------- Audio ---------- */
@@ -400,7 +400,7 @@ function showMode() {
   const loop = st.mode === 'loop';
   $('voice').hidden = loop; $('scale').hidden = loop; $('oct').hidden = loop; $('loopctl').hidden = !loop; $('builtin').hidden = !userBuf;
 }
-const showPal = () => st.pal === 'house' ? document.documentElement.removeAttribute('data-pal') : document.documentElement.setAttribute('data-pal', st.pal);
+const showPal = () => document.documentElement.setAttribute('data-pal', st.pal);
 tabs('pals', 'pal', showPal); showPal();
 tabs('mode', 'mode', showMode);
 tabs('voice', 'voice', () => ctx && ensureNotes());
