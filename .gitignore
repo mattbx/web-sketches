@@ -1,0 +1,4 @@
+.guard-private
+/reference/
+node_modules/
+.DS_Store
