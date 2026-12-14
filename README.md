@@ -5,8 +5,15 @@ browser sound toys - small Web Audio experiments, one page each, no build step.
 Each sketch is a single `index.html` in its own folder: open it in a browser and play. They are
 quick ideas that are fun to poke at: physics you can hear, patterns that write themselves.
 `index.html` at the top is the gallery: a card per sketch (its `thumb.png`, `thumb-dark.png`,
-name and a short line), from the `sketches` list in that file. It is hosted on Vercel as plain
-static files, with no build step.
+name and a short line), from the `sketches` list in that file, under the title "web audio
+experiments". It is hosted on Vercel as plain static files, with no build step.
+
+Moving between the gallery and a sketch plays an iris: the next page opens in a circle from
+where you clicked. `transition.js` does it with the browser's cross-document view transitions;
+each page loads it in `<head>` beside `@view-transition { navigation: auto; }`. It holds nine
+more effects (fade, slide, push, zoom, wipe, bands, stack, flow, chop) and can pick one at
+random per navigation; `PLAYING` lists the ones in use (only the iris for now). Browsers without
+view transitions just change page, and reduced motion gets a short crossfade.
 
 ![Pendulum wave](pendulum-wave/screenshot.png)
 
@@ -27,11 +34,16 @@ Nothing to install. Clone the repo, or download one sketch's `index.html`, and o
 ## house style
 
 - Lots of white space, minimal text, icons over words. Some mystery is fine.
-- Colours and type follow Tonalist's house look: neutral OKLCH greys, Geist and Geist Mono,
+- The gallery is white. A sketch never is: its default theme has a coloured or dark page
+  (Pendulum wave opens in Drift violet), so the iris between pages reads.
+- Colours and type follow Tonalist's house look: OKLCH colours, Geist and Geist Mono,
   pill tabs for one-of-a-few switches. Extra themes come from Tonalist's presets, built by its
   core, never picked by hand.
 - Where a sound choice comes down to 2-3 options, the sketch gets a switch to try them all.
 - Every sketch lists its UI strings in its README.
+- A sketch's header: a back arrow to the gallery and its name on the left; on the right, the
+  theme dots and a `what is this?` link that opens short notes (what, why, try). A click
+  outside the notes or Esc closes them.
 
 ## checks
 
@@ -56,6 +68,8 @@ files. CI runs the guard on every pull request.
 - Colours and the house look come from Tonalist, the maintainer's OKLCH theme tool.
 - Type: [Geist and Geist Mono](https://vercel.com/font) by Vercel, loaded from Google Fonts, SIL Open Font License 1.1.
 - Icons drawn after [Lucide](https://lucide.dev), ISC licence.
+- The random page transition is an idea from [Animate UI](https://animate-ui.com)'s page
+  transition component, written fresh here in plain CSS and JS; none of its code is copied.
 - Every sound is made in the page; there are no samples in the repo.
 
 ## licence

@@ -4,13 +4,13 @@
 
 Fifteen pendulums of slightly different lengths, let go together. Each one plays its note as it
 swings through the middle. They start as one chord, ripple, split into interlocking groups and
-come back together as one chord every 60 seconds. A loop mode swings slices of a sound file
-instead of notes.
+come back together as one chord every 60 seconds. A sample mode swaps the notes for a
+conga hit, pitched per pendulum, or for your own sound.
 
 **work in progress** - the notes, loop mode, switches and themes are solid; the tilt variant is not built.
 
 Open `index.html` in a browser, press play (or tap the pendulums), and drop any sound file on
-the page to swing your own loop.
+the page to swing your own sample.
 
 ## How it works
 
@@ -35,9 +35,12 @@ the page to swing your own loop.
 | Voice | pluck (Karplus-Strong, allpass-tuned), bell (struck bar, inharmonic partials), glass (sine with a quiet high partial) | glass |
 | Scale | major pentatonic, minor pentatonic, partials (harmonics of C2) | major |
 | Octaves | 1 to 4, like an arpeggiator's range: the pendulums spread evenly from bottom to top. 3 gives one note each. | 3 |
-| Theme | House (follows light or dark), Linen, Sage, Moss, Drift violet | House |
+| Theme | Linen, Sage, Moss, Drift violet | Drift violet |
 
-The loop source is a built-in 4 s beat made in the page, or any file you drop or load.
+The sample source is a built-in conga hit made in the page, or any file you drop or load. A
+sample under a second is a one-shot: every pendulum plays all of it, pitched to its note, with
+the middle pendulum at the sample's own pitch. A longer one is a loop, cut into fifteen slices,
+one per pendulum.
 The extra themes are Tonalist presets built by its core (`Theme.build`); Moss's rails are
 quietened by hand. Settings are kept in the browser's local storage.
 
@@ -47,10 +50,11 @@ Keys: Space plays and pauses, R lets all fifteen go again.
 
 ## UI strings
 
-Visible: `Pendulum wave`, `pluck`, `bell`, `glass`, `major`, `minor`, `partials`, `1` to `4`,
+Visible: `Pendulum wave`, `what is this?`, the notes (`what`, `why`, `try` and a short
+paragraph under each, in the page), `pluck`, `bell`, `glass`, `major`, `minor`, `partials`, `1` to `4`,
 `1/4` and `1/2` (as fraction glyphs), the cycle seconds.
-Screen-reader labels: Play, Pause, Release again, Source, Notes, Loop, Voice, Scale, Octaves,
-Speed, Load a sound file, Built-in loop, Theme, House, Linen, Sage, Moss, Drift violet,
+Screen-reader labels: All experiments (the back arrow), Play, Pause, Release again, Source, Notes, Loop, Voice, Scale, Octaves,
+Speed, Load a sound file, Built-in sample, Theme, Linen, Sage, Moss, Drift violet,
 Fifteen pendulums.
 
 ## Check

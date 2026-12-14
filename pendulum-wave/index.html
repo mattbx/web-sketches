@@ -1,15 +1,18 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-pal="violet">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Pendulum wave</title>
 <meta name="claude:search" content="A browser toy where fifteen pendulums of slightly different lengths swing side by side and each plays a note as it passes the middle. They start as one chord, ripple into interlocking groups and realign every sixty seconds. A loop mode plays slices of a sound file instead of notes. Minimal look on a white page with four colour themes to switch between, like a physics demo you can hear.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 16 16%22%3E%3Cg fill=%22%23777%22%3E%3Ccircle cx=%223%22 cy=%223%22 r=%221.6%22/%3E%3Ccircle cx=%226%22 cy=%226%22 r=%221.6%22/%3E%3Ccircle cx=%229.5%22 cy=%229%22 r=%221.6%22/%3E%3Ccircle cx=%227%22 cy=%2212%22 r=%221.6%22/%3E%3Ccircle cx=%2212.5%22 cy=%2213.5%22 r=%221.6%22/%3E%3C/g%3E%3C/svg%3E">
+<script src="../transition.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500&family=Geist+Mono:wght@400;500&display=swap">
 <style>
-/* Colours: Tonalist's house pair (docs-starter neutrals, apps/web/src/app/house-tokens.css). */
+@view-transition{navigation:auto}
+/* Fallback colours: Tonalist's house pair (docs-starter neutrals). The page always sets a preset below
+   (Drift violet by default): a sketch never sits on white, so the iris transition reads against the gallery. */
 :root{color-scheme:light dark;
   --bg:light-dark(oklch(1 0 0),oklch(0.145 0 0));
   --fg:light-dark(oklch(0.145 0 0),oklch(0.985 0 0));
@@ -41,7 +44,26 @@ body{margin:0;background:var(--bg);color:var(--fg);font:400 13px/1.45 Geist,syst
   -webkit-font-smoothing:antialiased;overflow-x:clip;font-variant-numeric:tabular-nums}
 main{min-height:100%;display:grid;grid-template-rows:auto 1fr auto;padding:clamp(20px,4vw,40px)}
 .mark{font-size:13px;color:var(--muted-fg);display:flex;align-items:center;gap:8px}
-.mark svg{width:14px;height:14px}
+.back{display:inline-grid;place-items:center;width:24px;height:24px;margin-left:-4px;border-radius:calc(var(--radius)*.8);color:var(--muted-fg);transition:color .15s,translate .2s}
+.back:hover{color:var(--fg);translate:-2px 0}
+.back:focus-visible{outline:2px solid var(--ring);outline-offset:2px}
+.back svg{width:16px;height:16px}
+.right{display:flex;align-items:center;gap:clamp(16px,4vw,48px)}
+.mark,.what{white-space:nowrap}
+@media (max-width:420px){header{gap:12px}.pals{gap:8px}}
+.what{border:0;padding:0;background:none;color:var(--fg);cursor:pointer;font:400 12px "Geist Mono",ui-monospace,monospace;
+  text-decoration:underline dashed var(--ring);text-underline-offset:4px;transition:text-decoration-color .15s}
+.what:hover{text-decoration-color:var(--fg)}
+#about{position:fixed;inset:auto;top:calc(clamp(20px,4vw,40px) + 36px);right:clamp(20px,4vw,40px);margin:0;
+  width:min(340px,calc(100vw - 40px));max-height:calc(100dvh - 120px);overflow:auto;padding:28px 28px 8px;border:0;
+  border-radius:calc(var(--radius)*1.6);background:var(--muted);color:var(--fg);font:400 12px/1.6 "Geist Mono",ui-monospace,monospace;
+  box-shadow:0 1px 2px oklch(0 0 0 / 4%);opacity:0;translate:0 -4px;
+  transition:opacity .18s,translate .18s,display .18s allow-discrete,overlay .18s allow-discrete}
+#about:popover-open{opacity:1;translate:0 0}
+@starting-style{#about:popover-open{opacity:0;translate:0 -4px}}
+#about h2{margin:0 0 6px;font:inherit;color:var(--muted-fg)}
+#about p{margin:0 0 12px}
+#about p+h2{margin-top:24px}
 .stage{display:grid;place-items:center;padding-block:clamp(32px,8vh,96px)}
 .frame{width:min(100%,640px);border-radius:var(--radius);outline:1px dashed transparent;outline-offset:16px;transition:outline-color .2s}
 .frame.drop{outline-color:var(--ring)}
@@ -79,15 +101,26 @@ button:focus-visible{outline:2px solid var(--ring);outline-offset:2px}
 <body>
 <main>
   <header>
-  <div class="mark"><svg viewBox="0 0 16 16" aria-hidden="true"><g fill="currentColor"><circle cx="3" cy="3" r="1.3"/><circle cx="6" cy="6" r="1.3"/><circle cx="9.5" cy="9" r="1.3"/><circle cx="7" cy="12" r="1.3"/><circle cx="12.5" cy="13.5" r="1.3"/></g></svg>Pendulum wave</div>
+  <div class="mark"><a class="back" href="../" aria-label="All experiments"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg></a>Pendulum wave</div>
+  <div class="right">
   <div class="pals" role="group" aria-label="Theme" id="pals">
-    <button data-v="house" aria-label="House" style="--a:#fff;--b:#1a1a1a"></button>
     <button data-v="linen" aria-label="Linen" style="--a:oklch(0.920 0.0040 304);--b:oklch(0.620 0.1400 60)"></button>
     <button data-v="sage" aria-label="Sage" style="--a:oklch(0.880 0.0220 127);--b:oklch(0.450 0.0600 228)"></button>
     <button data-v="moss" aria-label="Moss" style="--a:oklch(0.174 0.0040 286);--b:oklch(0.655 0.1110 147)"></button>
     <button data-v="violet" aria-label="Drift violet" style="--a:oklch(0.244 0.0100 304);--b:oklch(0.620 0.2000 292)"></button>
   </div>
+  <button class="what" popovertarget="about">what is this?</button>
+  </div>
   </header>
+  <div id="about" popover>
+    <h2>what</h2>
+    <p>fifteen pendulums, each a touch faster than the one before. the slowest swings 51 times a minute, the fastest 65. every pass through the middle plays a note.</p>
+    <p>they leave together, ripple into waves and knots, and meet again in a line every 60 seconds.</p>
+    <h2>why</h2>
+    <p>the pendulum wave is an old physics demo. it is already a polyrhythm, fifteen of them, so it seemed to want a sound.</p>
+    <h2>try</h2>
+    <p>change the voice, the scale and the range. the dial sets the speed. the wave icon swaps the notes for a conga hit, or drop in your own sound: a short one is pitched, a long one is sliced. space plays, r lets them all go again.</p>
+  </div>
 
   <section class="stage">
     <div class="frame" id="frame">
@@ -122,7 +155,7 @@ button:focus-visible{outline:2px solid var(--ring);outline-offset:2px}
     </div>
     <div class="group" id="loopctl" hidden>
       <button class="btn" id="open" aria-label="Load a sound file"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m17 8-5-5-5 5"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/></svg></button>
-      <button class="btn" id="builtin" aria-label="Built-in loop" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
+      <button class="btn" id="builtin" aria-label="Built-in sample" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
       <input type="file" id="file" accept="audio/*" hidden>
     </div>
   </nav>
@@ -160,7 +193,7 @@ function freq(scale, k, oct = 3) {
 
 /* ---------- Settings, kept in this browser ---------- */
 const store = (() => { try { return JSON.parse(localStorage.getItem('pendulum-wave') || '{}'); } catch { return {}; } })();
-const st = { pal: store.pal || 'house', mode: store.mode || 'notes', voice: store.voice || 'glass', scale: store.scale || 'major', oct: store.oct || '3', speed: store.speed || '1' };
+const st = { pal: ['linen', 'sage', 'moss', 'violet'].includes(store.pal) ? store.pal : 'violet', mode: store.mode || 'notes', voice: store.voice || 'glass', scale: store.scale || 'major', oct: store.oct || '3', speed: store.speed || '1' };
 const save = () => { try { localStorage.setItem('pendulum-wave', JSON.stringify(st)); } catch {} };
 
 /* ---------- Audio ---------- */
@@ -236,20 +269,25 @@ function ensureNotes() {
   notesKey = key;
 }
 
-// The built-in loop: 4 s, 120 bpm, two bars of kick, snare, hats and a pluck line. Made here, no files.
-function makeBuiltin() {
-  const sr = ctx.sampleRate, len = sr * 4, L = new Float32Array(len), beat = 0.5;
-  const add = (src, at, g) => { const o = Math.floor(at * sr); for (let i = 0; i < src.length && o + i < len; i++) L[o + i] += src[i] * g; };
-  const kick = new Float32Array(sr * 0.4); let ph = 0;
-  for (let i = 0; i < kick.length; i++) { const t = i / sr; ph += 2 * Math.PI * (45 + 90 * Math.exp(-t * 30)) / sr; kick[i] = Math.sin(ph) * Math.exp(-t * 9); }
-  const snare = new Float32Array(sr * 0.25); for (let i = 0; i < snare.length; i++) { const t = i / sr; snare[i] = ((Math.random() * 2 - 1) * 0.7 + 0.5 * Math.sin(2 * Math.PI * 185 * t)) * Math.exp(-t * 18); }
-  const hat = new Float32Array(sr * 0.06); let pr = 0; for (let i = 0; i < hat.length; i++) { const r = Math.random() * 2 - 1; hat[i] = (r - pr) * Math.exp(-i / sr * 70); pr = r; }
-  for (let b = 0; b < 8; b++) { add(kick, b * beat, b % 4 === 2 ? 0.7 : 1); if (b % 2) add(snare, b * beat, 0.5); }
-  for (let e = 0; e < 16; e++) add(hat, e * beat / 2, e % 2 ? 0.18 : 0.3);
-  const line = [0, 7, 12, 9, 4, 7, 14, 12, 0, 7, 12, 16, 14, 12, 9, 7];
-  line.forEach((s, e) => add(render('pluck', 220 * 2 ** (s / 12), sr).getChannelData(0), e * beat / 2, 0.35));
-  normalise(L, 0.9);
-  const b = ctx.createBuffer(1, len, sr); b.getChannelData(0).set(L); return b;
+// The built-in sample: one conga hit, 0.35 s, made here (no files). Its numbers were measured
+// from a reference hit: a 244 Hz body that loses about 110 dB a second, partials near 408, 615 and
+// 814 Hz that die faster, a short slap of filtered noise on top, and a hair of pitch drop on the attack.
+function makeConga() {
+  const sr = ctx.sampleRate, len = Math.floor(sr * 0.35), d = new Float32Array(len);
+  const parts = [[244, 1, 12.7], [408, 0.2, 16], [615, 0.85, 24], [814, 0.3, 36]];
+  const ph = parts.map(() => 0);
+  let bp1 = 0, bp2 = 0;
+  const w = 2 * Math.sin(Math.PI * 1500 / sr), q = 0.8;   // state-variable band-pass for the slap
+  for (let i = 0; i < len; i++) {
+    const t = i / sr, bend = 1 + 0.03 * Math.exp(-t * 90), a = Math.min(1, t / 0.0008);
+    let v = 0;
+    parts.forEach(([f, g, k], j) => { ph[j] += 2 * Math.PI * f * bend / sr; v += g * Math.exp(-t * k) * Math.sin(ph[j]); });
+    const n = Math.random() * 2 - 1; bp2 += w * bp1; const hp = n - bp2 - q * bp1; bp1 += w * hp;
+    d[i] = a * (v + 0.45 * bp1 * Math.exp(-t * 140));
+  }
+  const fade = Math.floor(sr * 0.02); for (let i = 0; i < fade; i++) d[len - 1 - i] *= i / fade;
+  normalise(d, 0.9);
+  const b = ctx.createBuffer(1, len, sr); b.getChannelData(0).set(d); return b;
 }
 
 function hit(k, m, when) {
@@ -257,7 +295,13 @@ function hit(k, m, when) {
   // Pan toward the side the bob is heading: even crossings move left, odd ones right.
   if (pan) { pan.pan.value = (m % 2 ? 0.55 : -0.55) * (0.4 + 0.6 * k / (COUNT - 1)); g.connect(pan).connect(out); } else g.connect(out);
   const s = ctx.createBufferSource();
-  if (st.mode === 'loop' && loopBuf) {
+  if (st.mode === 'loop' && loopBuf && loopBuf.duration < 1) {
+    // A short sample is a one-shot: every pendulum plays all of it, pitched to its note, with the
+    // middle pendulum at the sample's own pitch.
+    s.buffer = loopBuf; s.playbackRate.value = freq(st.scale, k, +st.oct) / freq(st.scale, (COUNT - 1) / 2, +st.oct);
+    g.gain.value = 0.42; s.connect(g); s.start(when);
+  } else if (st.mode === 'loop' && loopBuf) {
+    // A longer sample is a loop: fifteen slices, one per pendulum.
     const slice = loopBuf.duration / COUNT, dur = Math.min(slice, 1.2), f = 0.004;
     s.buffer = loopBuf;
     g.gain.setValueAtTime(0, when); g.gain.linearRampToValueAtTime(0.42, when + f);
@@ -303,7 +347,7 @@ function setSpeed(v) {
 }
 
 async function play() {
-  if (!ctx) { setup(); builtinBuf = makeBuiltin(); loopBuf = userBuf || builtinBuf; ensureNotes(); release(); }
+  if (!ctx) { setup(); builtinBuf = makeConga(); loopBuf = userBuf || builtinBuf; ensureNotes(); release(); }
   ensureNotes();
   await ctx.resume();
   playing = true; clearInterval(timer); timer = setInterval(tick, 25); tick(); paint();
@@ -367,7 +411,7 @@ function showMode() {
   const loop = st.mode === 'loop';
   $('voice').hidden = loop; $('scale').hidden = loop; $('oct').hidden = loop; $('loopctl').hidden = !loop; $('builtin').hidden = !userBuf;
 }
-const showPal = () => st.pal === 'house' ? document.documentElement.removeAttribute('data-pal') : document.documentElement.setAttribute('data-pal', st.pal);
+const showPal = () => document.documentElement.setAttribute('data-pal', st.pal);
 tabs('pals', 'pal', showPal); showPal();
 tabs('mode', 'mode', showMode);
 tabs('voice', 'voice', () => ctx && ensureNotes());
@@ -386,10 +430,19 @@ addEventListener('keydown', e => {
   if (e.code === 'Space') { e.preventDefault(); toggle(); }
   else if (e.key === 'r' && !e.metaKey && !e.ctrlKey) $('reset').click();
 });
+// A click outside the notes only closes them: it doesn't also start or change anything.
+{
+  const about = $('about'), what = document.querySelector('.what');
+  let swallow = false;
+  addEventListener('pointerdown', e => {
+    swallow = about.matches(':popover-open') && !about.contains(e.target) && !what.contains(e.target);
+  }, { capture: true });
+  addEventListener('click', e => { if (swallow) { swallow = false; e.stopPropagation(); e.preventDefault(); } }, { capture: true });
+}
 
 async function loadFile(f) {
   if (!f) return;
-  if (!ctx) { setup(); builtinBuf = makeBuiltin(); ensureNotes(); release(); }
+  if (!ctx) { setup(); builtinBuf = makeConga(); ensureNotes(); release(); }
   try {
     userBuf = await ctx.decodeAudioData(await f.arrayBuffer());
     loopBuf = userBuf; st.mode = 'loop'; save();
@@ -407,7 +460,7 @@ addEventListener('dragleave', e => { if (!e.relatedTarget) frame.classList.remov
 addEventListener('drop', e => { e.preventDefault(); frame.classList.remove('drop'); loadFile(e.dataTransfer.files[0]); });
 
 // For checks from the console or a test: the formulas, plus a jump to any point of the cycle.
-window.pendulum = { period, crossing, pos, freq, setSpeed, get t() { return now(); }, CYCLE, COUNT, render: (v, f) => render(v, f, ctx.sampleRate),
+window.pendulum = { get sample() { return loopBuf; }, period, crossing, pos, freq, setSpeed, get t() { return now(); }, CYCLE, COUNT, render: (v, f) => render(v, f, ctx.sampleRate),
   get ctx() { return ctx; },
   seek(sec) { if (!ctx) return; release(); c0 = sec; a0 = ctx.currentTime; nextFrom(sec); } };
 
