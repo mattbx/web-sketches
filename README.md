@@ -55,3 +55,6 @@ files. CI runs the guard on every pull request.
 - Type: [Geist and Geist Mono](https://vercel.com/font) by Vercel, loaded from Google Fonts, SIL Open Font License 1.1.
 - Icons drawn after [Lucide](https://lucide.dev), ISC licence.
 - Every sound is made in the page; there are no samples in the repo.
+
+## licence
+MIT, see `LICENSE`. The Geist fonts keep their own SIL Open Font License; they are loaded, not bundled.
