@@ -5,10 +5,11 @@
 Six identical glasses, drawn flat like a science diagram, tuned only by their water. Rub a rim
 round and round and that glass sings, louder the faster you go. Drag the dot beside a glass to
 fill it or tip some out: more water, lower note. Tap a glass to ring it, or press play and the
-glasses ping in a loop while you move the water around. Light grid lines run across all six,
+glasses ping in a loop while you move the water around. Push a glass too hard at its own note
+and it cracks, then shatters, then puts itself back together. Light grid lines run across all six,
 one per note of the scale, at the water height that sings it.
 
-**work in progress** - rubbing, filling, tapping, the auto player, both voices and snap are solid. The "pour"
+**work in progress** - rubbing, filling, tapping, the auto player, shatter, both voices and snap are solid. The "pour"
 and "real friction" ideas are not built.
 
 Open `index.html` in a browser, press on a glass and move in circles. On a phone you can rub
@@ -41,6 +42,16 @@ two glasses at once.
 - The auto player is a 16-step loop (one rest), a step every 0.32 s, queued on the audio clock
   0.12 s ahead so the timing never wobbles. Each ping plays its glass at whatever pitch its water
   gives at that moment, so moving the water while it plays changes the tune.
+- Shatter, the opera-singer trick: a glass breaks when it is driven hard at its own note.
+  Rubbing it very fast (a level above 0.75, about two turns a second) adds stress at
+  (level - 0.75) x 2.4 a second, so flat out it breaks in about 3 s. Another glass on the same
+  note shakes it too (sympathetic resonance): it answers in proportion to how close the note is,
+  e^-(cents / 30)^2, so 1 at unison and nothing a semitone away. Each ping adds 0.2 x that; a
+  singing twin adds 0.25 x its level a second. Two glasses on one note shake each other apart,
+  which the auto player does slowly. Stress relaxes at 0.04 a second. Cracks creep up from 0.3,
+  with a tick at each sixth; at 1 it shatters with a crunch, tinkles and a splash. The shards and
+  drops fly under gravity and stop on the table, lie there, then run the same sums backwards and
+  the glass is whole again 2.6 s later, water where it was.
 - Moving the water glides the filters (or oscillators) to the new pitch over about 30 ms.
 
 ## Switches
@@ -48,6 +59,7 @@ two glasses at once.
 | Switch | Options | Default |
 | --- | --- | --- |
 | Voice | rim (noise through narrow band-pass filters), pure (one sine per mode) | rim |
+| Glass | fragile (it can shatter), tough (it never does) | fragile |
 | Tuning | snap (the water snaps so every glass is on a D major pentatonic note), free (any level; glasses beat against each other) | snap |
 | Theme | Tide, Forest, Orchid, Night blue | Tide |
 
@@ -62,10 +74,10 @@ Keys: Space plays and pauses, 1 to 6 tap a glass.
 ## UI strings
 
 Visible: `Wet rims`, `what is this?`, the notes (`what`, `why`, `try` and a short paragraph under
-each, in the page), `rim`, `pure`, `snap`, `free`, the grid's note names (`B3` to `E5`),
+each, in the page), `rim`, `pure`, `snap`, `free`, `fragile`, `tough`, the grid's note names (`B3` to `E5`),
 a note name beside a glass's water dot while it moves (for example `F#4`, with cents in free tuning).
 Screen-reader labels: All experiments (the back arrow), Theme, Tide, Forest, Orchid, Night blue,
-Play, Pause, Voice, Tuning, Pour back, Six wine glasses, Controls.
+Play, Pause, Voice, Tuning, Glass, Pour back, Six wine glasses, Controls.
 
 ## Check
 
@@ -79,7 +91,11 @@ an unrubbed glass renders exactly 0; every glass at its start is within 3 cents 
 rim, pure and struck sounds (the rim measured from its filters' ring, since noise in a 1.6 Hz band
 wanders by a few cents); a fully rubbed rim's rms is 0.0895 per channel within 20%; snap only ever
 lands on D, E, F#, A or B in tune; all six glasses are E5 empty and the grid is B3 D4 E4 F#4 A4 B4
-D5 E5; the auto player queues 11 pings in its first 3.2 s and none after pause; circling the first glass in the page makes it sing and no
+D5 E5; the auto player queues 11 pings in its first 3.2 s and none after pause; shatter's sums
+(rub stress 0.36 a second at level 0.9 and none at 0.7, closeness 1, 0.3679 and under 1e-4 at 0, 30
+and 100 cents), a twin glass holding 0.8 after 4 pings and shattering after 6 while the others stay
+at 0, coming back whole with the same water, tough glass never cracking, and ordinary rubbing
+adding no stress; circling the first glass in the page makes it sing and no
 other; it fades when you stop; and no page errors.
 
 Not built: "pour" (drag one glass onto another) and "real friction" (a stick-slip model in an

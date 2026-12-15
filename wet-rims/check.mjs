@@ -81,6 +81,8 @@ check('circling glass 1 makes it sing', during[0] > 0.3 && during.slice(1).every
 await pg.waitForTimeout(1500);
 const after = await pg.evaluate(() => window.rims.levels);
 check('it fades when you stop', after[0] < 0.01, after[0].toFixed(4), 'below 0.01');
+const calm = await pg.evaluate(() => window.rims.stress);
+check('ordinary rubbing does not stress it', calm.every(x => x === 0), calm.map(x => x.toFixed(3)).join(' '), 'all 0 (stress starts above level 0.75)');
 
 // 8. The auto player: a step every 0.32 s from 0.05 s, queued 0.12 s ahead. After 3.2 s the steps up to
 //    3.32 s are queued: k = 0 to 10, 11 steps, and the one rest (step 14) is not among them: 11 pings.
@@ -92,6 +94,31 @@ await pg.click('#play');
 const stopped = await pg.evaluate(async () => { const a = window.rims.pings; await new Promise(r => setTimeout(r, 800)); return [window.rims.playing, window.rims.pings - a]; });
 check('auto player pings', pings >= 10 && pings <= 12, pings, '11 (10 to 12) in 3.2 s');
 check('pause stops it', !stopped[0] && stopped[1] === 0, `playing ${stopped[0]}, ${stopped[1]} more`, 'playing false, 0 more');
+
+// 9. Shatter. Rubbing stresses a glass at (level - 0.75) x 2.4 a second: 0.36 at 0.9, nothing at 0.7.
+//    Closeness to another glass's note is e^-(cents / 30)^2: 1 at unison, e^-1 = 0.3679 at 30 cents,
+//    e^-11.1 (under 1e-4) at a semitone. Each ping adds 0.2 x closeness to every other glass.
+const sh = await pg.evaluate(() => { const R = window.rims; return { a: R.selfRate(0.9), b: R.selfRate(0.7), c0: R.closeness(0), c30: R.closeness(30), c100: R.closeness(100) }; });
+check('rub stress at 0.9', Math.abs(sh.a - 0.36) < 1e-9, sh.a.toFixed(4), '0.36');
+check('no rub stress at 0.7', sh.b === 0, sh.b, 0);
+check('closeness', sh.c0 === 1 && Math.abs(sh.c30 - 0.3679) < 1e-4 && sh.c100 < 1e-4, [sh.c0, sh.c30.toFixed(4), sh.c100.toExponential(1)].join(' '), '1 0.3679 under 1e-4');
+//    Tune glass 2 to glass 1's note and ping glass 1. After 4 pings glass 2 holds 0.8 (a little less: it
+//    relaxes at 0.04 a second between pings), glass 1 and the rest 0. Two more and glass 2 shatters.
+//    It is whole again after 2.6 s, with its water where it was.
+const tw = await pg.evaluate(async () => {
+  const R = window.rims, f = R.fills, wait = ms => new Promise(r => setTimeout(r, ms)); f[1] = f[0]; R.setFills(f);
+  for (let k = 0; k < 4; k++) { R.strike(0); await wait(20); }
+  const at4 = R.stress.slice();
+  for (let k = 0; k < 2; k++) { R.strike(0); await wait(20); }
+  await wait(100); const broke = R.broken.slice();
+  await wait(2700); return { at4, broke, whole: R.broken.slice(), fill: R.fills[1], want: f[1] };
+});
+check('twin holds 0.8 after 4 pings', Math.abs(tw.at4[1] - 0.8) < 0.02 && tw.at4[0] === 0 && tw.at4.slice(2).every(x => x === 0), tw.at4.map(x => x.toFixed(3)).join(' '), '0 0.8 0 0 0 0');
+check('twin shatters after 6', tw.broke.join(' ') === 'false true false false false false', tw.broke.join(' '), 'only glass 2');
+check('it comes back whole, same water', tw.whole.every(x => !x) && tw.fill === tw.want, tw.whole.join(' ') + ', fill ' + tw.fill.toFixed(3), 'all whole, fill ' + tw.want.toFixed(3));
+const tough = await pg.evaluate(async () => { const R = window.rims; R.setGlass('tough'); for (let k = 0; k < 6; k++) R.strike(0);
+  await new Promise(r => setTimeout(r, 100)); const out = [R.stress[1], R.broken[1]]; R.setGlass('fragile'); return out; });
+check('tough glass never cracks', tough[0] === 0 && !tough[1], `stress ${tough[0]}, broken ${tough[1]}`, 'stress 0, broken false');
 
 check('no page errors', errs.length === 0, errs.length ? errs.join('; ') : 'none', 'none');
 await b.close();
