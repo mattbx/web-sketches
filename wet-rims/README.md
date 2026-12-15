@@ -8,7 +8,7 @@ fill it or tip some out: more water, lower note. Tap a glass to ring it, or pres
 glasses ping in a loop while you move the water around. Light grid lines run across all six,
 one per note of the scale, at the water height that sings it.
 
-**work in progress** - rubbing, filling, tapping, the auto player, the three voices and snap are solid. The "pour"
+**work in progress** - rubbing, filling, tapping, the auto player, both voices and snap are solid. The "pour"
 and "real friction" ideas are not built.
 
 Open `index.html` in a browser, press on a glass and move in circles. On a phone you can rub
@@ -47,7 +47,7 @@ two glasses at once.
 
 | Switch | Options | Default |
 | --- | --- | --- |
-| Voice | rim (noise through narrow band-pass filters), pure (one sine per mode), squeak (a sawtooth that jitters and stutters when you rub slowly, and locks in when you rub fast) | rim |
+| Voice | rim (noise through narrow band-pass filters), pure (one sine per mode) | rim |
 | Tuning | snap (the water snaps so every glass is on a D major pentatonic note), free (any level; glasses beat against each other) | snap |
 | Theme | Tide, Forest, Orchid, Night blue | Tide |
 
@@ -62,7 +62,7 @@ Keys: Space plays and pauses, 1 to 6 tap a glass.
 ## UI strings
 
 Visible: `Wet rims`, `what is this?`, the notes (`what`, `why`, `try` and a short paragraph under
-each, in the page), `rim`, `pure`, `squeak`, `snap`, `free`, the grid's note names (`B3` to `E5`),
+each, in the page), `rim`, `pure`, `snap`, `free`, the grid's note names (`B3` to `E5`),
 a note name beside a glass's water dot while it moves (for example `F#4`, with cents in free tuning).
 Screen-reader labels: All experiments (the back arrow), Theme, Tide, Forest, Orchid, Night blue,
 Play, Pause, Voice, Tuning, Pour back, Six wine glasses, Controls.
