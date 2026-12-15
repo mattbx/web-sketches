@@ -29,6 +29,7 @@ Nothing to install. Clone the repo, or download one sketch's `index.html`, and o
 
 | Sketch | What it is |
 | --- | --- |
+| [wet-rims](wet-rims/) | Six glasses on a grid of notes. Rub a rim round and round and it sings; drag the water to retune it; tap, or press play, to ping them. |
 | [pendulum-wave](pendulum-wave/) | Fifteen pendulums, each plays a note as it swings through the middle. One chord, a ripple, interlocking groups, then one chord again every 60 s. |
 
 ## house style
@@ -50,6 +51,7 @@ Nothing to install. Clone the repo, or download one sketch's `index.html`, and o
 ```
 sh tools/guard.sh                       # personal details, em dashes, reference material
 node pendulum-wave/check.mjs            # a sketch's own check, where it has one (needs Playwright)
+node wet-rims/check.mjs
 ```
 
 Once per clone: `sh tools/setup.sh` turns on the pre-commit hook that runs the guard on staged
