@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Wet rims</title>
-<meta name="claude:search" content="A browser toy with six wine glasses on a deep teal page. Rub a rim in circles to make a glass sing, louder the faster you go; drag a glass's water level to change its pitch; tap a glass to ring it. Three voices to switch between (rim, pure, squeak), free or snapped tuning, four dark colour themes.">
+<meta name="claude:search" content="A browser toy with six glasses drawn like a science diagram on a deep teal page, with a grid of note lines. Rub a rim in circles to make a glass sing, louder the faster you go; drag a glass's water level to change its pitch; tap a glass to ring it. An auto player pings them in a loop while you move the water. Three voices (rim, pure, squeak), free or snapped tuning, four dark colour themes.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 16 16%22%3E%3Cg fill=%22none%22 stroke=%22%23777%22 stroke-width=%221.3%22%3E%3Cpath d=%22M4 2c0 5 1.5 7 4 7s4-2 4-7%22/%3E%3Cpath d=%22M8 9v5M5 14h6%22/%3E%3C/g%3E%3C/svg%3E">
 <script src="../transition.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -55,6 +55,7 @@ main{min-height:100%;display:grid;grid-template-rows:auto 1fr auto;padding:clamp
 .stage{display:grid;place-items:center;padding-block:clamp(24px,6vh,72px)}
 .frame{width:min(100%,760px)}
 canvas{display:block;width:100%;aspect-ratio:2/1;touch-action:none;cursor:default;-webkit-user-select:none;user-select:none}
+@media (max-width:600px){canvas{aspect-ratio:4/5}}
 canvas.over{cursor:grab}canvas.rub{cursor:grabbing}canvas.fill{cursor:ns-resize}
 .dock{display:flex;flex-wrap:wrap;gap:10px 16px;justify-content:center;align-items:center}
 .btn{display:inline-grid;place-items:center;width:32px;height:32px;border:0;border-radius:calc(var(--radius)*.8);
@@ -62,6 +63,8 @@ canvas.over{cursor:grab}canvas.rub{cursor:grabbing}canvas.fill{cursor:ns-resize}
 .btn:hover{background:var(--muted)}
 .btn:active{translate:0 1px}
 .btn svg{width:16px;height:16px}
+.btn.main{background:var(--fg);color:var(--bg)}
+.btn.main:hover{background:color-mix(in oklch,var(--fg) 80%,transparent)}
 .tabs{display:inline-flex;height:32px;padding:3px;border-radius:var(--radius);background:var(--muted);gap:0}
 .tabs button{border:0;background:transparent;color:var(--muted-fg);border-radius:calc(var(--radius)*.8);
   padding:0 10px;font:400 11px "Geist Mono",ui-monospace,monospace;cursor:pointer;display:inline-grid;place-items:center;min-width:32px}
@@ -92,12 +95,12 @@ button:focus-visible{outline:2px solid var(--ring);outline-offset:2px}
   </header>
   <div id="about" popover>
     <h2>what</h2>
-    <p>six wine glasses with a little water in each. rub a rim round and round and it sings. the faster you go, the louder.</p>
+    <p>six identical glasses, tuned only by their water. rub a rim round and round and it sings. the faster you go, the louder.</p>
     <p>more water, lower note. drag the dot beside a glass to fill it or tip some out.</p>
     <h2>why</h2>
-    <p>the old dinner-table trick, without wet fingers or anything to break. a wine glass drops in pitch with about the fourth power of how full it is, so the last drops move it most.</p>
+    <p>the old dinner-table trick, without wet fingers or anything to break. a glass drops in pitch with about the fourth power of how full it is, so the lines crowd together at the top: the last drops move it most.</p>
     <h2>try</h2>
-    <p>rub two glasses at once on a phone. tap a glass to ring it, or press 1 to 6. snap keeps every glass on a note of one scale; free lets them drift and beat against each other.</p>
+    <p>press play and move the water while it pings. rub two glasses at once on a phone. tap a glass to ring it, or press 1 to 6. snap keeps every glass on a grid line, a note of one scale; free lets them drift and beat against each other.</p>
   </div>
 
   <section class="stage">
@@ -107,6 +110,8 @@ button:focus-visible{outline:2px solid var(--ring);outline-offset:2px}
   </section>
 
   <nav class="dock" aria-label="Controls">
+    <button class="btn main" id="play" aria-label="Play"><svg viewBox="0 0 24 24" fill="currentColor" id="ico-play"><path d="M7 4.5v15l12-7.5z"/></svg><svg viewBox="0 0 24 24" fill="currentColor" id="ico-pause" hidden><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg></button>
+    <span class="sep"></span>
     <div class="tabs" role="group" aria-label="Voice" id="voice">
       <button data-v="rim">rim</button><button data-v="pure">pure</button><button data-v="squeak">squeak</button>
     </div>
@@ -127,28 +132,32 @@ button:focus-visible{outline:2px solid var(--ring);outline-offset:2px}
    so the partials are inharmonic: 1, 2.83, 5.42, 8.77 times the lowest. That is the glassy sound.
    Water makes the wall heavier near the bottom, so every mode drops together. The measured rule
    (A. P. French, 1983) is f = f0 / sqrt(1 + ALPHA (h / H)^4), h / H the fill height as a fraction
-   of the bowl's depth: almost no change for the first third, then the last part moves it most. */
+   of the bowl's depth: almost no change for the first third, then the last part moves it most.
+   ALPHA depends on the glass: it grows as the wall gets thinner next to the bowl's size. These are
+   thin glasses (ALPHA 7), so a nearly full one sings 17 semitones below an empty one. */
 const RATIOS = [2, 3, 4, 5].map(n => n * (n * n - 1) / Math.sqrt(n * n + 1)).map((r, _, a) => r / a[0]);
 const GAINS = [1, 0.3, 0.14, 0.06];     // the higher modes are weaker, and die sooner when struck
-const ALPHA = 2.4, MAXFILL = 0.92, COUNT = 6;
-// Six glasses, biggest (lowest) on the left. Each one's default water lands it on a note of
-// D major pentatonic (D4 E4 F#4 A4 B4 D5); its empty pitch f0 is worked out from that.
+const ALPHA = 7, MAXFILL = 0.97, COUNT = 6;
+// Six identical glasses, tuned only by their water, like a real glass harp. Empty, each sings E5.
+// The default water puts them on D major pentatonic: D4 E4 F#4 A4 B4 D5, left to right.
 const TARGETS = [62, 64, 66, 69, 71, 74];
-const FILLS = [0.62, 0.4, 0.7, 0.3, 0.55, 0.25];
 const PCS = [2, 4, 6, 9, 11];            // D E F# A B
 const hz = m => 440 * 2 ** ((m - 69) / 12);
 const drop = x => 1 / Math.sqrt(1 + ALPHA * x ** 4);
-const F0 = TARGETS.map((m, i) => hz(m) / drop(FILLS[i]));
+const F0 = TARGETS.map(() => hz(76));
 const pitchAt = (i, x) => F0[i] * drop(x);
 // The other way round: how full glass i must be to sing at f. Above f0 it can't (empty is its top).
 const fillFor = (i, f) => Math.min(MAXFILL, Math.max(0, (((F0[i] / f) ** 2 - 1) / ALPHA) ** 0.25 || 0));
+const FILLS = TARGETS.map((m, i) => fillFor(i, hz(m)));
+// Every scale note a glass can reach, for snap and for the grid lines. The glasses are all the same,
+// so a note sits at the same water height in every one of them.
+const GRID = [];
+for (let m = 36; m < 100; m++) if (PCS.includes(m % 12) && hz(m) <= F0[0] * 1.0001 && hz(m) >= pitchAt(0, MAXFILL) * 0.9999) GRID.push(m);
 // Snap: the nearest D major pentatonic note this glass can reach.
 function snapFill(i, x) {
-  const f = pitchAt(i, x), lo = pitchAt(i, MAXFILL), hi = F0[i];
+  const f = pitchAt(i, x);
   let best = x, bd = Infinity;
-  for (let m = 36; m < 100; m++) { if (!PCS.includes(m % 12)) continue; const g = hz(m);
-    if (g < lo * 0.9999 || g > hi * 1.0001) continue;
-    const d = Math.abs(Math.log2(g / f)); if (d < bd) { bd = d; best = fillFor(i, g); } }
+  for (const m of GRID) { const d = Math.abs(Math.log2(hz(m) / f)); if (d < bd) { bd = d; best = fillFor(i, hz(m)); } }
   return best;
 }
 const NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
@@ -270,12 +279,43 @@ function build() {
 }
 async function wake() { if (!ctx) setup(); if (ctx.state !== 'running') await ctx.resume(); }
 
-function strike(i) {
+// Struck sounds are kept by pitch (to a hundredth of a hertz), so the auto player rarely renders one.
+const struck = new Map();
+function strikeAt(f) {
+  const k = Math.round(f * 100); let b = struck.get(k);
+  if (!b) { if (struck.size > 48) struck.clear(); b = strikeBuffer(ctx, f); struck.set(k, b); }
+  return b;
+}
+function strike(i, when = 0, vel = 1) {
   if (!ctx) return;
-  const s = ctx.createBufferSource(), g = ctx.createGain();
-  s.buffer = strikeBuffer(ctx, pitchAt(i, st.fills[i])); g.gain.value = 0.16;
-  s.connect(g).connect(glasses[i].panner); s.start();
-  view[i].ring = performance.now();
+  const t = Math.max(when, ctx.currentTime), s = ctx.createBufferSource(), g = ctx.createGain();
+  s.buffer = strikeAt(pitchAt(i, st.fills[i])); g.gain.value = 0.16 * vel;
+  s.connect(g).connect(glasses[i].panner); s.start(t);
+  // The picture rings when the sound does: later by how far ahead it was queued, and by the output latency.
+  view[i].ring = performance.now() + 1000 * (t - ctx.currentTime + (ctx.outputLatency || ctx.baseLatency || 0));
+}
+
+/* ---------- Auto player ----------
+   A slow loop of pings, queued on the audio clock a little ahead (so timing never wobbles). Each step
+   strikes one glass at whatever its water says at that moment, so moving the water while it plays
+   changes the tune. -1 is a rest; the first of every four steps is a little louder. */
+const PATTERN = [0, 2, 4, 1, 3, 5, 2, 4, 0, 3, 5, 2, 4, 1, -1, 3];
+const STEP = 0.32;
+let auto = false, autoTimer = 0, autoNext = 0, autoStep = 0, autoCount = 0;
+function autoTick() {
+  const ahead = ctx.currentTime + 0.12;
+  while (autoNext < ahead) {
+    const i = PATTERN[autoStep % PATTERN.length];
+    if (i >= 0) { strike(i, autoNext, autoStep % 4 ? 0.7 : 1); autoCount++; }
+    autoStep++; autoNext += STEP;
+  }
+}
+async function setAuto(on) {
+  auto = on; clearInterval(autoTimer);
+  if (on) { await wake(); autoStep = 0; autoNext = ctx.currentTime + 0.05; autoTimer = setInterval(autoTick, 25); autoTick(); }
+  document.getElementById('ico-play').toggleAttribute('hidden', auto);
+  document.getElementById('ico-pause').toggleAttribute('hidden', !auto);
+  document.getElementById('play').setAttribute('aria-label', auto ? 'Pause' : 'Play');
 }
 
 /* ---------- What each glass is doing ---------- */
@@ -287,89 +327,78 @@ let geom = [];
 /* ---------- Picture ---------- */
 const cv = document.getElementById('cv'), g2 = cv.getContext('2d');
 const col = { fg: '#ddd', mu: '#888', bd: '#333', rg: '#555', ac: '#6cf' };
-// The same colour at zero alpha, so a gradient fades out instead of through black.
-const clear = c => c.startsWith('oklch(') ? c.replace(/\s*(\/[^)]*)?\)$/, ' / 0)') : c.startsWith('rgb(') ? c.replace('rgb(', 'rgba(').replace(')', ', 0)') : 'transparent';
 function readColours() { for (const [k, id] of [['fg', 'p-fg'], ['mu', 'p-mu'], ['bd', 'p-bd'], ['rg', 'p-rg'], ['ac', 'p-ac']]) col[k] = getComputedStyle(document.getElementById(id)).color; }
 function size() { const r = cv.getBoundingClientRect(), dpr = Math.min(2, devicePixelRatio || 1);
   cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr); g2.setTransform(dpr, 0, 0, dpr, 0, 0); layout(); }
 new ResizeObserver(() => { size(); draw(performance.now()); }).observe(cv);
 new MutationObserver(() => { readColours(); }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-pal'] });
 
+const PADL = 44;   // room on the left for the grid's note names
 function layout() {
-  const W = cv.clientWidth, H = cv.clientHeight, slot = W / COUNT, ground = H * 0.88;
-  const big = Math.min(slot * 0.7, H * 0.36);
-  geom = F0.map((f, i) => {
-    const s = Math.sqrt(F0[0] / f) ** 0.9, bw = big * Math.max(0.62, s);
-    const bh = bw * 1.12, stem = Math.min(H * 0.3, bw * 1.05), yB = ground - stem, yT = yB - bh;
-    return { cx: slot * (i + 0.5), bw, bh, yT, yB, ground, hx: slot * (i + 0.5) + bw / 2 + Math.max(9, slot * 0.07) };
-  });
+  const W = cv.clientWidth, H = cv.clientHeight, slot = (W - PADL - 8) / COUNT, ground = H * 0.94;
+  const bw = Math.min(slot * 0.44, H * 0.2), bh = H * 0.62, stem = H * 0.12, yB = ground - stem, yT = yB - bh;
+  geom = F0.map((f, i) => { const cx = PADL + slot * (i + 0.5);
+    return { cx, bw, bh, yT, yB, ground, r: bw * 0.3, hx: cx + bw / 2 + Math.max(9, slot * 0.1) }; });
 }
 const waterY = i => geom[i].yB - st.fills[i] * geom[i].bh;
+const gridY = m => geom[0].yB - fillFor(0, hz(m)) * geom[0].bh;
+// A plain 2D glass: sides that narrow a little toward a rounded bottom, open at the top.
 function bowl(G) {
-  const { cx, bw, yT, yB, bh } = G;
-  g2.beginPath(); g2.moveTo(cx - bw / 2, yT);
-  g2.bezierCurveTo(cx - bw / 2, yT + bh * 0.62, cx - bw * 0.3, yB, cx, yB);
-  g2.bezierCurveTo(cx + bw * 0.3, yB, cx + bw / 2, yT + bh * 0.62, cx + bw / 2, yT);
+  const { cx, bw, yT, yB, r } = G, L = cx - bw / 2, R = cx + bw / 2, l = cx - bw * 0.4, rr = cx + bw * 0.4;
+  g2.beginPath(); g2.moveTo(L, yT); g2.lineTo(l, yB - r); g2.quadraticCurveTo(l, yB, l + r, yB);
+  g2.lineTo(rr - r, yB); g2.quadraticCurveTo(rr, yB, rr, yB - r); g2.lineTo(R, yT);
+}
+function glassPath(G) {
+  bowl(G); g2.moveTo(G.cx, G.yB); g2.lineTo(G.cx, G.ground); g2.moveTo(G.cx - G.bw * 0.32, G.ground); g2.lineTo(G.cx + G.bw * 0.32, G.ground);
 }
 function hitTest(x, y) {
   for (let i = 0; i < COUNT; i++) { const G = geom[i];
     if (Math.hypot(x - G.hx, y - waterY(i)) < 14) return { i, mode: 'fill' }; }
-  for (let i = 0; i < COUNT; i++) { const G = geom[i], pad = 10;
-    if (x > G.cx - G.bw / 2 - pad && x < G.cx + G.bw / 2 + pad && y > G.yT - G.bw * 0.25 - pad && y < G.ground + pad) return { i, mode: 'rub' }; }
+  for (let i = 0; i < COUNT; i++) { const G = geom[i], pad = 12;
+    if (x > G.cx - G.bw / 2 - pad && x < G.cx + G.bw / 2 + pad && y > G.yT - pad * 2 && y < G.ground + pad) return { i, mode: 'rub' }; }
   return null;
 }
 
 function draw(now) {
   const W = cv.clientWidth, H = cv.clientHeight; if (!W || !geom.length) return;
   g2.clearRect(0, 0, W, H);
-  const t = now / 1000;
-  // The table.
-  g2.strokeStyle = col.bd; g2.lineWidth = 1;
-  g2.beginPath(); g2.moveTo(0, Math.round(geom[0].ground) + 0.5); g2.lineTo(W, Math.round(geom[0].ground) + 0.5); g2.stroke();
+  const t = now / 1000, px = v => Math.round(v) + 0.5;
+  // The grid: one line per scale note, at the water height that sings it, the same in every glass.
+  // French's rule shows in the spacing: the lines crowd together as the glasses fill.
+  g2.font = '400 10px "Geist Mono", ui-monospace, monospace'; g2.textAlign = 'left'; g2.lineWidth = 1;
+  for (const m of GRID) { const y = gridY(m);
+    g2.strokeStyle = col.bd; g2.beginPath(); g2.moveTo(PADL - 6, px(y)); g2.lineTo(W, px(y)); g2.stroke();
+    g2.fillStyle = col.mu; g2.globalAlpha = 0.8; g2.fillText(noteName(hz(m)), 0, y + 3.5); g2.globalAlpha = 1; }
   for (let i = 0; i < COUNT; i++) {
     const G = geom[i], v = view[i], wy = waterY(i), lvl = v.lvl;
-    // Rings for a strike: they open out from the bowl and fade.
-    const age = (now - v.ring) / 1000;
-    if (age < 1.2) for (let k = 0; k < 2; k++) { const a = Math.max(0, 1 - (age - k * 0.18) / 1.0); if (a <= 0 || age < k * 0.18) continue;
-      g2.globalAlpha = a * a * 0.5; g2.strokeStyle = col.ac; g2.lineWidth = 1;
-      g2.beginPath(); g2.ellipse(G.cx, G.yT, G.bw / 2 + (age - k * 0.18) * 60, G.bw * 0.08 + (age - k * 0.18) * 14, 0, 0, Math.PI * 2); g2.stroke(); }
-    g2.globalAlpha = 1;
-    // A soft glow behind a singing glass.
-    if (lvl > 0.01) { const rg = g2.createRadialGradient(G.cx, G.yT + G.bh * 0.4, 0, G.cx, G.yT + G.bh * 0.4, G.bw * 1.3);
-      rg.addColorStop(0, col.ac); rg.addColorStop(1, clear(col.ac));
-      g2.globalAlpha = 0.28 * lvl; g2.fillStyle = rg; g2.fillRect(G.cx - G.bw * 1.4, G.yT - G.bw, G.bw * 2.8, G.bh + G.bw * 2); g2.globalAlpha = 1; }
-    // Water, clipped to the bowl. The surface shivers while the glass sings (the ripples you see
-    // near the wall of a real singing glass), more the louder it is.
+    // Water, clipped to the glass. Its surface shivers while the glass sings, more the louder it is.
     g2.save(); bowl(G); g2.closePath(); g2.clip();
-    const amp = Math.min(3.5, G.bw * 0.04) * Math.min(1, lvl * 1.4), sway = Math.sin(t * 1.3 + i) * 0.6;
-    g2.beginPath(); g2.moveTo(G.cx - G.bw, G.yB + 2);
-    for (let k = 0; k <= 40; k++) { const u = k / 40, x = G.cx - G.bw / 2 + u * G.bw;
-      g2.lineTo(x, wy + sway * (u - 0.5) * 2 + amp * Math.sin(u * Math.PI * 8 + t * 22) * Math.sin(u * Math.PI)); }
-    g2.lineTo(G.cx + G.bw, G.yB + 2); g2.closePath();
-    g2.globalAlpha = 0.24 + 0.14 * lvl; g2.fillStyle = col.ac; g2.fill(); g2.globalAlpha = 1;
-    g2.restore();
-    // The glass.
-    g2.lineWidth = 1.25; g2.strokeStyle = col.fg; g2.globalAlpha = 0.55;
-    bowl(G); g2.stroke();
-    g2.beginPath(); g2.moveTo(G.cx, G.yB); g2.lineTo(G.cx, G.ground - 1); g2.stroke();
-    g2.beginPath(); g2.ellipse(G.cx, G.ground - G.bw * 0.03, G.bw * 0.34, G.bw * 0.045, 0, 0, Math.PI * 2); g2.stroke();
-    // A highlight down the left of the bowl.
-    g2.globalAlpha = 0.18; g2.beginPath(); g2.moveTo(G.cx - G.bw * 0.34, G.yT + G.bh * 0.12);
-    g2.quadraticCurveTo(G.cx - G.bw * 0.36, G.yT + G.bh * 0.55, G.cx - G.bw * 0.2, G.yT + G.bh * 0.78); g2.stroke();
-    // The rim, lit by how hard it sings.
-    g2.globalAlpha = 0.55 + 0.45 * lvl; g2.strokeStyle = lvl > 0.02 ? col.ac : col.fg; g2.lineWidth = 1.25 + 1.5 * lvl;
-    g2.beginPath(); g2.ellipse(G.cx, G.yT, G.bw / 2, G.bw * 0.08, 0, 0, Math.PI * 2); g2.stroke();
+    const amp = Math.min(2.5, G.bw * 0.04) * Math.min(1, lvl * 1.4);
+    const surf = () => { for (let k = 0; k <= 30; k++) { const u = k / 30; g2.lineTo(G.cx - G.bw / 2 + u * G.bw, wy + amp * Math.sin(u * Math.PI * 6 + t * 22) * Math.sin(u * Math.PI)); } };
+    g2.beginPath(); g2.moveTo(G.cx - G.bw, G.yB + 2); g2.lineTo(G.cx - G.bw / 2, wy); surf(); g2.lineTo(G.cx + G.bw, G.yB + 2); g2.closePath();
+    g2.globalAlpha = 0.22 + 0.12 * lvl; g2.fillStyle = col.ac; g2.fill();
+    g2.globalAlpha = 0.9; g2.strokeStyle = col.ac; g2.lineWidth = 1.25; g2.beginPath(); g2.moveTo(G.cx - G.bw / 2, wy); surf(); g2.stroke();
+    g2.globalAlpha = 1; g2.restore();
+    // The glass, and over it the same lines in the accent while it sings.
+    g2.lineWidth = 1.25; g2.strokeStyle = col.fg; g2.globalAlpha = 0.6; glassPath(G); g2.stroke();
+    if (lvl > 0.01) { g2.strokeStyle = col.ac; g2.globalAlpha = Math.min(1, lvl * 1.3); g2.lineWidth = 1.25 + lvl; bowl(G); g2.stroke(); }
+    g2.globalAlpha = 1;
+    // A ping: two thin circles that open out from the water and fade.
+    const age = (now - v.ring) / 1000;
+    if (age >= 0 && age < 1.2) for (let k = 0; k < 2; k++) { const a2 = age - k * 0.16; if (a2 < 0) continue; const a = 1 - a2;
+      if (a <= 0) continue; g2.globalAlpha = a * a * 0.6; g2.strokeStyle = col.ac; g2.lineWidth = 1;
+      g2.beginPath(); g2.arc(G.cx, wy, 4 + a2 * 70, 0, Math.PI * 2); g2.stroke(); }
     g2.globalAlpha = 1;
     // The water handle: a dot beside the glass at the water line.
     const held = [...pointers.values()].some(p => p.i === i && p.mode === 'fill');
     g2.strokeStyle = col.rg; g2.setLineDash([2, 3]); g2.lineWidth = 1;
-    g2.beginPath(); g2.moveTo(G.cx + G.bw * 0.5 + 3, Math.round(wy) + 0.5); g2.lineTo(G.hx - 4, Math.round(wy) + 0.5); g2.stroke(); g2.setLineDash([]);
+    g2.beginPath(); g2.moveTo(G.cx + G.bw / 2 + 3, px(wy)); g2.lineTo(G.hx - 4, px(wy)); g2.stroke(); g2.setLineDash([]);
     g2.fillStyle = held || hover === i ? col.fg : col.mu;
     g2.beginPath(); g2.arc(G.hx, wy, held ? 4.5 : 3.5, 0, Math.PI * 2); g2.fill();
     // The note, while you move the water and for a moment after.
     const la = held ? 1 : Math.max(0, 1 - (now - v.label) / 1200);
-    if (la > 0) { g2.globalAlpha = la; g2.fillStyle = col.mu; g2.font = '400 11px "Geist Mono", ui-monospace, monospace'; g2.textAlign = 'center';
-      g2.fillText(noteName(pitchAt(i, st.fills[i])), G.cx, G.ground + 18); g2.globalAlpha = 1; }
+    if (la > 0) { g2.globalAlpha = la; g2.fillStyle = col.fg; g2.textAlign = 'left';
+      g2.fillText(noteName(pitchAt(i, st.fills[i])), G.hx + 9, wy + 3.5); g2.globalAlpha = 1; }
   }
   // Finger trails.
   for (const p of pointers.values()) { if (p.mode !== 'rub') continue;
@@ -462,6 +491,7 @@ tabs('tune', 'tune', () => {
   view.forEach(v => v.label = performance.now());
 });
 // Pour back: the water slides back to where it started, over half a second, and the glasses glide with it.
+$('play').addEventListener('click', () => setAuto(!auto));
 $('reset').addEventListener('click', () => {
   const from = st.fills.slice(), t0 = performance.now();
   const step = () => { const u = Math.min(1, (performance.now() - t0) / 500), e = 1 - (1 - u) ** 3;
@@ -473,6 +503,7 @@ $('reset').addEventListener('click', () => {
 });
 addEventListener('keydown', async e => {
   if (e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
+  if (e.code === 'Space' && !e.target.closest('button')) { e.preventDefault(); setAuto(!auto); return; }
   const n = +e.key; if (n >= 1 && n <= COUNT) { await wake(); strike(n - 1); }
 });
 {
@@ -487,7 +518,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) point
 
 // For checks: the maths, and an offline render of one glass rubbed at a steady level.
 window.rims = { RATIOS, GAINS, ALPHA, MAXFILL, F0, FILLS, TARGETS, BW, LEVEL, pitchAt, fillFor, snapFill, noteName, hz,
-  get fills() { return st.fills.slice(); }, get levels() { return view.map(v => v.lvl); }, get geom() { return geom.map(G => ({ ...G })); }, get ctx() { return ctx; }, strike, wake,
+  get fills() { return st.fills.slice(); }, get levels() { return view.map(v => v.lvl); }, get geom() { return geom.map(G => ({ ...G })); }, get ctx() { return ctx; }, strike, wake, GRID, PATTERN, STEP, get playing() { return auto; }, get pings() { return autoCount; }, setAuto,
   // impulse: feed the rim's filters one click instead of noise, to measure where they ring.
   async render(voice, i, seconds, level = 1, fill = FILLS[i], impulse = false) {
     const sr = 48000, ac = new OfflineAudioContext(1, Math.round(sr * seconds), sr);

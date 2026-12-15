@@ -29,7 +29,7 @@ Nothing to install. Clone the repo, or download one sketch's `index.html`, and o
 
 | Sketch | What it is |
 | --- | --- |
-| [wet-rims](wet-rims/) | Six wine glasses. Rub a rim round and round and it sings; drag the water to retune it; tap to ring it. |
+| [wet-rims](wet-rims/) | Six glasses on a grid of notes. Rub a rim round and round and it sings; drag the water to retune it; tap, or press play, to ping them. |
 | [pendulum-wave](pendulum-wave/) | Fifteen pendulums, each plays a note as it swings through the middle. One chord, a ripple, interlocking groups, then one chord again every 60 s. |
 
 ## house style
