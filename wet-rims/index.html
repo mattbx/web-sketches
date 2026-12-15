@@ -11,13 +11,15 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500&family=Geist+Mono:wght@400;500&display=swap">
 <style>
 @view-transition{navigation:auto}
-/* Four dark Tonalist presets, built by @tonalist/core (Theme.build, main dc2c475): page = bg, ink = text strong,
-   tracks = surface, quiet text = text dim, rails = line, rings = line strong, chips = raised, water and glow = accent.
+/* Four dark Tonalist themes, built by @tonalist/core (Theme.build, main dc2c475): page = bg, ink = text strong,
+   tracks = surface, quiet text = text dim, rails = line, rings = line strong, chips = raised, water = accent.
+   Night blue is the preset as it is. Tide, Forest and Orchid keep their preset's hue and accent on Drift violet's
+   flatter base (page L 0.244, tint 0.01, the same steps and text), so all four sit as quietly as Pendulum wave.
    A sketch never sits on white, so the iris transition reads against the gallery. Tide is the default. */
 :root{color-scheme:dark;--radius:0.625rem}
-:root[data-pal=tide]{--bg:oklch(0.200 0.0300 225.0);--fg:oklch(0.920 0.0120 215.0);--muted:oklch(0.237 0.0291 224.5);--muted-fg:oklch(0.690 0.0178 218.2);--border:oklch(0.314 0.0271 223.4);--ring:oklch(0.364 0.0259 222.7);--chip:oklch(0.264 0.0284 224.1);--accent:oklch(0.760 0.1200 205.0)}
-:root[data-pal=forest]{--bg:oklch(0.200 0.0350 160.0);--fg:oklch(0.920 0.0140 160.0);--muted:oklch(0.237 0.0339 160.0);--muted-fg:oklch(0.690 0.0207 160.0);--border:oklch(0.314 0.0317 160.0);--ring:oklch(0.364 0.0302 160.0);--chip:oklch(0.264 0.0331 160.0);--accent:oklch(0.800 0.1300 88.0)}
-:root[data-pal=orchid]{--bg:oklch(0.200 0.0300 340.0);--fg:oklch(0.920 0.0150 340.0);--muted:oklch(0.237 0.0292 340.0);--muted-fg:oklch(0.690 0.0198 340.0);--border:oklch(0.314 0.0276 340.0);--ring:oklch(0.364 0.0266 340.0);--chip:oklch(0.264 0.0287 340.0);--accent:oklch(0.740 0.1500 335.0)}
+:root[data-pal=tide]{--bg:oklch(0.244 0.0100 225.0);--fg:oklch(0.830 0.0020 225.0);--muted:oklch(0.281 0.0095 225.0);--muted-fg:oklch(0.584 0.0054 225.0);--border:oklch(0.358 0.0084 225.0);--ring:oklch(0.408 0.0078 225.0);--chip:oklch(0.308 0.0091 225.0);--accent:oklch(0.760 0.1200 205.0)}
+:root[data-pal=forest]{--bg:oklch(0.244 0.0100 160.0);--fg:oklch(0.830 0.0020 160.0);--muted:oklch(0.281 0.0095 160.0);--muted-fg:oklch(0.584 0.0054 160.0);--border:oklch(0.358 0.0084 160.0);--ring:oklch(0.408 0.0078 160.0);--chip:oklch(0.308 0.0091 160.0);--accent:oklch(0.800 0.1300 88.0)}
+:root[data-pal=orchid]{--bg:oklch(0.244 0.0100 340.0);--fg:oklch(0.830 0.0020 340.0);--muted:oklch(0.281 0.0095 340.0);--muted-fg:oklch(0.584 0.0054 340.0);--border:oklch(0.358 0.0084 340.0);--ring:oklch(0.408 0.0078 340.0);--chip:oklch(0.308 0.0091 340.0);--accent:oklch(0.740 0.1500 335.0)}
 :root[data-pal=night]{--bg:oklch(0.244 0.0100 304.0);--fg:oklch(0.830 0.0020 304.0);--muted:oklch(0.281 0.0095 304.0);--muted-fg:oklch(0.584 0.0054 304.0);--border:oklch(0.358 0.0084 304.0);--ring:oklch(0.408 0.0078 304.0);--chip:oklch(0.308 0.0091 304.0);--accent:oklch(0.620 0.1510 258.0)}
 body{transition:background-color .4s,color .4s}
 header{display:flex;justify-content:space-between;align-items:center;gap:16px}
@@ -85,9 +87,9 @@ button:focus-visible{outline:2px solid var(--ring);outline-offset:2px}
   <div class="mark"><a class="back" href="../" aria-label="All experiments"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg></a>Wet rims</div>
   <div class="right">
   <div class="pals" role="group" aria-label="Theme" id="pals">
-    <button data-v="tide" aria-label="Tide" style="--a:oklch(0.200 0.0300 225.0);--b:oklch(0.760 0.1200 205.0)"></button>
-    <button data-v="forest" aria-label="Forest" style="--a:oklch(0.200 0.0350 160.0);--b:oklch(0.800 0.1300 88.0)"></button>
-    <button data-v="orchid" aria-label="Orchid" style="--a:oklch(0.200 0.0300 340.0);--b:oklch(0.740 0.1500 335.0)"></button>
+    <button data-v="tide" aria-label="Tide" style="--a:oklch(0.244 0.0100 225.0);--b:oklch(0.760 0.1200 205.0)"></button>
+    <button data-v="forest" aria-label="Forest" style="--a:oklch(0.244 0.0100 160.0);--b:oklch(0.800 0.1300 88.0)"></button>
+    <button data-v="orchid" aria-label="Orchid" style="--a:oklch(0.244 0.0100 340.0);--b:oklch(0.740 0.1500 335.0)"></button>
     <button data-v="night" aria-label="Night blue" style="--a:oklch(0.244 0.0100 304.0);--b:oklch(0.620 0.1510 258.0)"></button>
   </div>
   <button class="what" popovertarget="about">what is this?</button>

@@ -63,8 +63,10 @@ two glasses at once.
 | Tuning | snap (the water snaps so every glass is on a D major pentatonic note), free (any level; glasses beat against each other) | snap |
 | Theme | Tide, Forest, Orchid, Night blue | Tide |
 
-The themes are Tonalist presets built by its core (`Theme.build`): page, text, surface and line
-roles, with the accent as the water and the glow. All four are dark. Settings and water levels
+The themes are built by Tonalist's core (`Theme.build`): page, text, surface and line roles, with
+the accent as the water. Night blue is the preset as it is; Tide, Forest and Orchid keep their
+preset's hue and accent on Drift violet's flatter base (page L 0.244, tint 0.01), so all four are
+dark and quiet, like Pendulum wave. Settings and water levels
 are kept in the browser's local storage; the round arrow pours every glass back to its start.
 
 Keys: Space plays and pauses, 1 to 6 tap a glass.
