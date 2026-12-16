@@ -12,7 +12,7 @@ ants are solid. The automatic slow-down is a first try at its curve. The "many r
 with more colours) is not built.
 
 Open `index.html` in a browser and press play. It races through the mess flat out, then slows
-down on its own and arrives at the road, at speed 1, about 91 seconds later, so you hear the
+down on its own and arrives at the road, at speed 1, about 37 seconds later, so you hear the
 road's tune at its slowest. Touch the slider at any time to take over.
 
 ## How it works
@@ -35,11 +35,12 @@ road's tune at its slowest. Touch the slider at any time to take over.
   doubling is the same distance along it. Faster means shorter, quieter notes, so 512 notes a
   second stay a texture, not a pile-up: length 1.4 s x speed^-0.72 (1.4 s at 1, 0.07 s at 64) and
   level speed^-0.36. Notes are rendered for each doubling (1, 2, 4 ... 64) and the nearest is used.
-- The automatic slow-down: flat out (64) until step 5,500, then down to 1 by step 9,975, where the
-  road starts. Along the slider it falls as 1 - x^2, with x going 0 to 1 over those 4,475 steps:
-  gently at first, then faster and faster. It is driven by the step count, not the clock, so it
-  lands on the road at speed 1 whatever the page does. From play: about 11 s flat out, 91 s to the
-  road (a headless run measured step 9,982 at 92 s). The slider's thumb wears the accent while it
+- The automatic slow-down: flat out (64) until step 8,000, then down to 1 by step 9,975, where the
+  road starts. Along the slider it falls as 1 - x^4, with x going 0 to 1 over those 1,975 steps:
+  barely at first, then faster and faster. It is driven by the step count, not the clock, so it
+  lands on the road at speed 1 whatever the page does. From play: about 15.6 s flat out, 36.7 s to
+  the road. The first try (from step 5,500, as 1 - x^2) took 91 s and was too slow. `AUTO_FROM` and
+  `CURVE` in the page are the two knobs. The slider's thumb wears the accent while it
   drives; touching the slider turns it off until you start again (round arrow or r).
 - Every step is queued on the audio clock 80 ms ahead, so the timing never wobbles. The picture
   flashes each flipped tile when its note is heard, not when it is queued. If the tab was hidden,
@@ -86,8 +87,8 @@ Python run of the rule agrees); on the road the notes repeat exactly every 104 s
 10,000 to 11,000) and before it they don't (under 50%; it measures about 9%); the tile notes
 (A3 220, C4 261.63, A4 440, A5 880, G4 392 at chosen cells); marimba and pluck within 3 cents at
 220, 440 and 880 Hz; every note at every rendered length ends at exactly 0; the slider gives 1, 8
-and 64 at its start, middle and end; the slow-down gives 64, 64, 22.63, 1, 1 at steps 0, 5,500,
-7,737.5, 9,975 and 20,000, never speeds up, and reaches the road 91.2 s after play (10.7 s flat
+and 64 at its start, middle and end; the slow-down gives 64, 64, 49.35, 1, 1 at steps 0, 8,000,
+8,987.5, 9,975 and 20,000, never speeds up, and reaches the road 36.7 s after play (15.6 s flat
 out); play starts on it at 64; touching the slider turns it off (2/3 along gives 16); the start is one ant on
 an empty floor and a paused ant doesn't move; a press lights a tile and a second press clears it;
 16 runs 128 steps a second and 64 runs 512 (within 8%); four ants at most; r starts again with

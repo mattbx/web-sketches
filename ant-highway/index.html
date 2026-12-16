@@ -194,12 +194,13 @@ const BUCKETS = [1, 2, 4, 8, 16, 32, 64], bucket = s => Math.min(6, Math.max(0, 
 const toSpeed = v => MAX ** v, toSlider = s => Math.log(s) / Math.log(MAX);
 
 /* The auto slow-down (on by default; touching the slider turns it off until you start again).
-   Flat out until step 5,500, then down to 1 by step 9,975, where the road starts. In slider terms
-   it falls as 1 - x^2, x going 0 to 1 over those 4,475 steps: gently at first, then faster and
-   faster, so the speed is still dropping hard right before the road. From play that is about
-   11 s flat out, 91 s to the road, the last 500 steps (about 40 s) below speed 2.5. */
-const AUTO_FROM = 5500, ROAD = 9975;
-const autoSpeed = n => { const x = Math.min(1, Math.max(0, (n - AUTO_FROM) / (ROAD - AUTO_FROM))); return toSpeed(1 - x * x); };
+   Flat out until step 8,000, then down to 1 by step 9,975, where the road starts. In slider terms
+   it falls as 1 - x^4, x going 0 to 1 over those 1,975 steps: barely at first, then faster and
+   faster, so most of the drop comes in the last few hundred steps. From play that is about
+   15.6 s flat out and 36.7 s to the road. (The first try, from step 5,500 as 1 - x^2, took 91 s:
+   too slow.) AUTO_FROM and CURVE are the two knobs: later or higher means a quicker arrival. */
+const AUTO_FROM = 8000, CURVE = 4, ROAD = 9975;
+const autoSpeed = n => { const x = Math.min(1, Math.max(0, (n - AUTO_FROM) / (ROAD - AUTO_FROM))); return toSpeed(1 - x ** CURVE); };
 let auto = true, speed = MAX;
 let world = makeWorld();
 let rate = BASE * speed, nextT = 0;                         // steps a second; audio time of the next step

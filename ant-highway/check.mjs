@@ -71,15 +71,15 @@ const ends = await pg.evaluate(() => { const A = window.ant, o = [];
 const ends2 = await pg.evaluate(() => [0, 0.5, 1].map(v => +window.ant.toSpeed(v).toFixed(4)));
 check('slider is logarithmic', ends2.join(' ') === '1 8 64', ends2.join(' '), '1 8 64');
 
-// The auto slow-down: 64 until step 5,500, 1 from step 9,975, 64^0.75 = 22.63 halfway (x = 0.5,
-// 1 - x^2 = 0.75), never speeding up on the way. Played in real time from step 0 it reaches the
-// road after 91.2 s (the same sum in Python), 10.7 s of it flat out.
+// The auto slow-down: 64 until step 8,000, 1 from step 9,975, 64^0.9375 = 49.35 halfway (x = 0.5,
+// 1 - x^4 = 0.9375), never speeding up on the way. Played in real time from step 0 it reaches the
+// road after 36.7 s (the same sum in Python), 15.6 s of it flat out.
 const au = await pg.evaluate(() => { const A = window.ant; let t = 0, t55 = 0, up = 0, prev = 99;
-  for (let n = 0; n < 9975; n++) { const s = A.autoSpeed(n); if (s > prev + 1e-9) up++; prev = s; t += 1 / (8 * s); if (n === 5499) t55 = t; }
-  return { at: [0, 5500, 7737.5, 9975, 20000].map(n => +A.autoSpeed(n).toFixed(2)), t: +t.toFixed(1), t55: +t55.toFixed(1), up }; });
-check('auto speeds', au.at.join(' ') === '64 64 22.63 1 1', au.at.join(' '), '64 64 22.63 1 1');
+  for (let n = 0; n < 9975; n++) { const s = A.autoSpeed(n); if (s > prev + 1e-9) up++; prev = s; t += 1 / (8 * s); if (n === 7999) t55 = t; }
+  return { at: [0, 8000, 8987.5, 9975, 20000].map(n => +A.autoSpeed(n).toFixed(2)), t: +t.toFixed(1), t55: +t55.toFixed(1), up }; });
+check('auto speeds', au.at.join(' ') === '64 64 49.35 1 1', au.at.join(' '), '64 64 49.35 1 1');
 check('auto never speeds up', au.up === 0, au.up + ' rises', '0');
-check('auto reaches the road', Math.abs(au.t - 91.2) < 0.2 && Math.abs(au.t55 - 10.7) < 0.2, au.t + ' s (' + au.t55 + ' s flat out)', '91.2 s (10.7 s)');
+check('auto reaches the road', Math.abs(au.t - 36.7) < 0.2 && Math.abs(au.t55 - 15.6) < 0.2, au.t + ' s (' + au.t55 + ' s flat out)', '36.7 s (15.6 s)');
 check('every note ends at 0', ends.every(v => v === 0), ends.filter(v => v !== 0).length + ' not 0', 'all 0');
 
 // Null case: before play, one ant on an empty floor, nothing has moved.
