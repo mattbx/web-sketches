@@ -42,18 +42,14 @@ const f = await pg.evaluate(() => { const A = window.ant;
 const want = [220, 261.63, 261.63, 440, 880, 440, 220, 392, 392];
 check('tile notes', f.every((v, i) => Math.abs(v - want[i]) < 0.01), f.join(' '), want.join(' '));
 
-// The three voices in tune. Pluck and marimba by autocorrelation; the pluck starts from a random
-// noise burst, so one render's estimate wanders by a few cents: average 8 renders. The blip dies in
-// 70 ms, which skews an autocorrelation peak (seen: 3.9 cents at 440 Hz), so it is timed by its
-// rising zero crossings instead: it has exactly one a period.
+// The two voices in tune, by autocorrelation. The pluck starts from a random noise burst, so one
+// render's estimate wanders by a few cents: average 8 renders.
 const pitch = await pg.evaluate(() => {
   const A = window.ant, sr = 48000, out = [];
-  for (const v of ['pluck', 'marimba', 'blip']) for (const f of [220, 440, 880]) {
+  for (const v of ['marimba', 'pluck']) for (const f of [220, 440, 880]) {
     const runs = v === 'pluck' ? 8 : 1; let cents = 0;
     for (let r = 0; r < runs; r++) {
       const d = A.render(v, f, 1.4).slice(Math.floor(sr * 0.02));
-      if (v === 'blip') { const z = []; for (let i = 1; i < sr * 0.15; i++) if (d[i - 1] < 0 && d[i] >= 0) z.push(i - 1 + d[i - 1] / (d[i - 1] - d[i]));
-        cents = 1200 * Math.log2((z.length - 1) * sr / (z[z.length - 1] - z[0]) / f); break; }
       const ac = L => { let s = 0; for (let i = 0; i < 2048; i++) s += d[i] * d[i + L]; return s; };
       const l0 = sr / f; let best = -Infinity, bl = 0;
       for (let L = Math.floor(l0 * 0.9); L <= Math.ceil(l0 * 1.1); L++) { const s = ac(L); if (s > best) { best = s; bl = L; } }
@@ -66,10 +62,24 @@ const pitch = await pg.evaluate(() => {
 });
 for (const [v, fr, c] of pitch) check(`${v} ${fr} Hz in tune`, Math.abs(c) < 3, c.toFixed(2) + ' cents', 'within 3 cents');
 
-// Every note ends in exact silence (no click when a buffer stops), at every speed's length.
+// Every note ends in exact silence (no click when a buffer stops), at every rendered length.
 const ends = await pg.evaluate(() => { const A = window.ant, o = [];
-  for (const v of ['pluck', 'marimba', 'blip']) for (const s of [1, 4, 16, 64]) { const d = A.render(v, 440, A.LEN[s]); o.push(d[d.length - 1]); }
+  for (const v of ['marimba', 'pluck']) for (const s of [1, 2, 4, 8, 16, 32, 64]) { const d = A.render(v, 440, A.noteLen(s)); o.push(d[d.length - 1]); }
   return o; });
+
+// The slider's ends and middle: logarithmic, so 0 is 1, 0.5 is 8, 1 is 64.
+const ends2 = await pg.evaluate(() => [0, 0.5, 1].map(v => +window.ant.toSpeed(v).toFixed(4)));
+check('slider is logarithmic', ends2.join(' ') === '1 8 64', ends2.join(' '), '1 8 64');
+
+// The auto slow-down: 64 until step 5,500, 1 from step 9,975, 64^0.75 = 22.63 halfway (x = 0.5,
+// 1 - x^2 = 0.75), never speeding up on the way. Played in real time from step 0 it reaches the
+// road after 91.2 s (the same sum in Python), 10.7 s of it flat out.
+const au = await pg.evaluate(() => { const A = window.ant; let t = 0, t55 = 0, up = 0, prev = 99;
+  for (let n = 0; n < 9975; n++) { const s = A.autoSpeed(n); if (s > prev + 1e-9) up++; prev = s; t += 1 / (8 * s); if (n === 5499) t55 = t; }
+  return { at: [0, 5500, 7737.5, 9975, 20000].map(n => +A.autoSpeed(n).toFixed(2)), t: +t.toFixed(1), t55: +t55.toFixed(1), up }; });
+check('auto speeds', au.at.join(' ') === '64 64 22.63 1 1', au.at.join(' '), '64 64 22.63 1 1');
+check('auto never speeds up', au.up === 0, au.up + ' rises', '0');
+check('auto reaches the road', Math.abs(au.t - 91.2) < 0.2 && Math.abs(au.t55 - 10.7) < 0.2, au.t + ' s (' + au.t55 + ' s flat out)', '91.2 s (10.7 s)');
 check('every note ends at 0', ends.every(v => v === 0), ends.filter(v => v !== 0).length + ' not 0', 'all 0');
 
 // Null case: before play, one ant on an empty floor, nothing has moved.
@@ -89,15 +99,21 @@ const lit2 = await pg.evaluate(() => window.ant.world.lit.size);
 check('press lights a tile', lit1 === true, lit1, true);
 check('second press puts it out', lit2 === 0, lit2 + ' lit', '0 lit');
 
-// Speed: 16 on the dial is 8 x 16 = 128 steps a second, 64 is 512.
-await pg.click('#speed button[data-v="16"]');
-await pg.click('#play'); await pg.waitForTimeout(300);
+// Play starts on auto at 64 (512 steps a second), and the speed follows the curve by step count.
+await pg.click('#play'); await pg.waitForTimeout(1500);
+const a1 = await pg.evaluate(() => [window.ant.auto, window.ant.speed, window.ant.autoSpeed(window.ant.world.ants[0].steps)]);
+check('play starts on auto', a1[0] === true && Math.abs(a1[1] - a1[2]) < 1e-9 && a1[1] === 64, a1.join(', '), 'true, 64, 64');
+// Touching the slider turns auto off and sets the speed: 2/3 along is 64^(2/3) = 16, 128 steps a second.
+const setSlider = v => pg.evaluate(v => { const el = document.getElementById('speed'); el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); }, v);
+await setSlider(2 / 3); await pg.waitForTimeout(300);
+const a2 = await pg.evaluate(() => [window.ant.auto, +window.ant.speed.toFixed(2), document.getElementById('speedval').textContent]);
+check('slider takes over', a2[0] === false && a2[1] === 16 && a2[2] === '16', a2.join(', '), 'false, 16, 16');
 const rateOf = async ms => { const a = await pg.evaluate(() => [window.ant.world.ants[0].steps, performance.now()]);
   await pg.waitForTimeout(ms); const z = await pg.evaluate(() => [window.ant.world.ants[0].steps, performance.now()]);
   return (z[0] - a[0]) / ((z[1] - a[1]) / 1000); };
 const r16 = await rateOf(2000);
 check('speed 16', Math.abs(r16 - 128) / 128 < 0.08, r16.toFixed(1) + ' steps/s', '128 within 8%');
-await pg.click('#speed button[data-v="64"]'); await pg.waitForTimeout(200);
+await setSlider(1); await pg.waitForTimeout(200);
 const r64 = await rateOf(2000);
 check('speed 64', Math.abs(r64 - 512) / 512 < 0.08, r64.toFixed(1) + ' steps/s', '512 within 8%');
 
@@ -107,8 +123,10 @@ await pg.evaluate(() => document.getElementById('add').click());
 const ants = await pg.evaluate(() => [window.ant.world.ants.length, document.getElementById('add').disabled]);
 check('four ants at most', ants[0] === 4 && ants[1] === true, ants.join(', '), '4, true');
 await pg.keyboard.press('r');
-const after = await pg.evaluate(() => [window.ant.world.ants.length, window.ant.world.lit.size < 20]);
-check('r starts again', after[0] === 1 && after[1], after.join(', '), '1, true');
+const after = await pg.evaluate(() => [window.ant.world.ants.length, window.ant.world.lit.size < 20, window.ant.auto, window.ant.speed]);
+check('r starts again, auto back on', after[0] === 1 && after[1] && after[2] === true && after[3] === 64, after.join(', '), '1, true, true, 64');
+const voices = await pg.evaluate(() => [...document.querySelectorAll('#voice button')].map(b => b.dataset.v + (b.getAttribute('aria-pressed') === 'true' ? '*' : '')).join(' '));
+check('voices', voices === 'marimba* pluck', voices, 'marimba* pluck');
 
 // The default page is never white: the iris from the white gallery needs a coloured page.
 const bg = await pg.evaluate(() => getComputedStyle(document.body).backgroundColor);

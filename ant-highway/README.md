@@ -7,11 +7,13 @@ left; either way it flips the tile and steps on. Every flip is a note. For a few
 wanders and plinks and leaves a mess. Then, at step 9,975, it starts building a straight
 diagonal road out of the mess, and the plinking locks into a tune that loops for ever.
 
-**work in progress** - the ant, the notes, the three voices, poking tiles and extra ants are
-solid. The "many rules" idea (ants with more colours) is not built.
+**work in progress** - the ant, the notes, both voices, the speed slider, poking tiles and extra
+ants are solid. The automatic slow-down is a first try at its curve. The "many rules" idea (ants
+with more colours) is not built.
 
-Open `index.html` in a browser and press play. The dial starts at 16, so the road comes after
-about 80 seconds; slow down to 4 or 1 once it does to hear its tune.
+Open `index.html` in a browser and press play. It races through the mess flat out, then slows
+down on its own and arrives at the road, at speed 1, about 91 seconds later, so you hear the
+road's tune at its slowest. Touch the slider at any time to take over.
 
 ## How it works
 
@@ -29,8 +31,16 @@ about 80 seconds; slow down to 4 or 1 once it does to hear its tune.
   neighbouring tiles on neighbouring notes.
 - A tile turning lit plays its note; a tile going dark plays the same note an octave down,
   quieter and softer.
-- Speed: 1 on the dial is 8 steps a second, 64 is 512. Each speed has its own note length (1.4,
-  0.6, 0.2, 0.07 s) and level, so 512 notes a second stay a texture, not a pile-up.
+- Speed: 1 is 8 steps a second, 64 is 512. The slider is logarithmic (its middle is 8), so every
+  doubling is the same distance along it. Faster means shorter, quieter notes, so 512 notes a
+  second stay a texture, not a pile-up: length 1.4 s x speed^-0.72 (1.4 s at 1, 0.07 s at 64) and
+  level speed^-0.36. Notes are rendered for each doubling (1, 2, 4 ... 64) and the nearest is used.
+- The automatic slow-down: flat out (64) until step 5,500, then down to 1 by step 9,975, where the
+  road starts. Along the slider it falls as 1 - x^2, with x going 0 to 1 over those 4,475 steps:
+  gently at first, then faster and faster. It is driven by the step count, not the clock, so it
+  lands on the road at speed 1 whatever the page does. From play: about 11 s flat out, 91 s to the
+  road (a headless run measured step 9,982 at 92 s). The slider's thumb wears the accent while it
+  drives; touching the slider turns it off until you start again (round arrow or r).
 - Every step is queued on the audio clock 80 ms ahead, so the timing never wobbles. The picture
   flashes each flipped tile when its note is heard, not when it is queued. If the tab was hidden,
   missed steps still happen, silently; more than 2 s behind, time skips ahead.
@@ -40,14 +50,14 @@ about 80 seconds; slow down to 4 or 1 once it does to hear its tune.
 
 | Switch | Options | Default |
 | --- | --- | --- |
-| Speed | 1, 4, 16, 64 (x 8 steps a second) | 16 |
-| Voice | pluck (Karplus-Strong string, allpass-tuned), marimba (the note and its 4th harmonic, a tuned bar), blip (a sine and a little octave, very short) | pluck |
+| Speed | slider, 1 to 64 (x 8 steps a second) | the automatic slow-down, until you touch it |
+| Voice | marimba (the note and its 4th harmonic, a tuned bar), pluck (Karplus-Strong string, allpass-tuned) | marimba |
 | Theme | Moss, Ember, Orchid, Night blue | Moss |
 
 The themes sit on Drift violet's flat dark base (page L 0.244, tint 0.01), like Wet rims: Ember
 and Night blue are Tonalist's presets as they are; Moss and Orchid keep their preset's accent and
-move the base to the accent's hue. Lit tiles are the accent. Theme, voice and speed are kept in
-the browser's local storage.
+move the base to the accent's hue. Lit tiles are the accent. Theme and voice are kept in the
+browser's local storage.
 
 Press or drag on the floor to light or clear tiles (a drag paints every tile it crosses the same
 way); with sound on, each one plays its note. The plus button adds an ant near the middle of the
@@ -59,8 +69,8 @@ arrow starts again from an empty floor. Keys: Space plays and pauses, r starts a
 ## UI strings
 
 Visible: `Ant highway`, `what is this?`, the notes (`what`, `why`, `try` and a short paragraph
-under each, in the page), `1`, `4`, `16`, `64`, `pluck`, `marimba`, `blip`, the step count (for
-example `9,975`).
+under each, in the page), the speed beside the slider (`64`, `22`, `1.8`...), `marimba`, `pluck`,
+the step count (for example `9,975`).
 Screen-reader labels: All experiments (the back arrow), Theme, Moss, Ember, Orchid, Night blue,
 Play, Pause, Start again, Add an ant, Speed, Voice, Controls, Tiles and ants.
 
@@ -74,11 +84,14 @@ It needs Playwright with Chromium. With the answers stated beforehand, it checks
 floor the road starts at step 9,975 and moves 2 cells on each axis every 104 steps (an independent
 Python run of the rule agrees); on the road the notes repeat exactly every 104 steps (100% of steps
 10,000 to 11,000) and before it they don't (under 50%; it measures about 9%); the tile notes
-(A3 220, C4 261.63, A4 440, A5 880, G4 392 at chosen cells); pluck, marimba and blip within 3
-cents at 220, 440 and 880 Hz; every note at every speed ends at exactly 0; the start is one ant on
+(A3 220, C4 261.63, A4 440, A5 880, G4 392 at chosen cells); marimba and pluck within 3 cents at
+220, 440 and 880 Hz; every note at every rendered length ends at exactly 0; the slider gives 1, 8
+and 64 at its start, middle and end; the slow-down gives 64, 64, 22.63, 1, 1 at steps 0, 5,500,
+7,737.5, 9,975 and 20,000, never speeds up, and reaches the road 91.2 s after play (10.7 s flat
+out); play starts on it at 64; touching the slider turns it off (2/3 along gives 16); the start is one ant on
 an empty floor and a paused ant doesn't move; a press lights a tile and a second press clears it;
-16 on the dial runs 128 steps a second and 64 runs 512 (within 8%); four ants at most; r starts
-again; the default page is dark; and no page errors.
+16 runs 128 steps a second and 64 runs 512 (within 8%); four ants at most; r starts again with
+the slow-down back on; marimba is the default voice; the default page is dark; and no page errors.
 
 The tune check can fail: the first draft took notes from x - y, which drifts on this road, and the
 check caught it (9.5% repeats).

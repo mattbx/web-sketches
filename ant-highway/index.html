@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Ant highway</title>
-<meta name="claude:search" content="A browser toy where one ant walks a floor of tiles following Langton's ant rule and every tile it flips plays a note. For about ten thousand steps it wanders and makes a mess, then it builds a diagonal road and the notes lock into a looping tune. Speed tabs, three voices, click tiles to block it, add more ants. Dark moss green page.">
+<meta name="claude:search" content="A browser toy where one ant walks a floor of tiles following Langton's ant rule and every tile it flips plays a note. For about ten thousand steps it wanders and makes a mess, then it builds a diagonal road and the notes lock into a looping tune. A speed slider with an automatic slow-down, two voices, click tiles to block it, add more ants. Dark moss green page.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 16 16%22%3E%3Cg fill=%22%23777%22%3E%3Ccircle cx=%223%22 cy=%223%22 r=%221.6%22/%3E%3Ccircle cx=%226%22 cy=%226%22 r=%221.6%22/%3E%3Ccircle cx=%229.5%22 cy=%229%22 r=%221.6%22/%3E%3Ccircle cx=%227%22 cy=%2212%22 r=%221.6%22/%3E%3Ccircle cx=%2212.5%22 cy=%2213.5%22 r=%221.6%22/%3E%3C/g%3E%3C/svg%3E">
 <script src="../transition.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -74,6 +74,18 @@ canvas{display:block;width:100%;aspect-ratio:5/3;cursor:crosshair;touch-action:n
 .tabs button[aria-pressed=true]{background:var(--chip);color:var(--fg);box-shadow:0 1px 2px oklch(0 0 0 / 8%)}
 .tabs .ico{display:inline-grid;place-items:center;width:24px;color:var(--muted-fg)}.tabs .ico svg{width:13px;height:13px}
 .group{display:inline-flex;gap:6px;align-items:center}
+/* Speed slider, in a pill like the tabs. The thumb wears the accent while the auto slow-down drives it. */
+.speed{display:inline-flex;align-items:center;gap:8px;height:32px;padding:0 12px 0 3px;border-radius:var(--radius);background:var(--muted)}
+.speed .ico{display:inline-grid;place-items:center;width:24px;color:var(--muted-fg)}.speed .ico svg{width:13px;height:13px}
+.speed output{min-width:2.4em;text-align:right;font:400 11px "Geist Mono",ui-monospace,monospace;color:var(--fg)}
+.speed input{-webkit-appearance:none;appearance:none;width:clamp(110px,18vw,170px);height:20px;margin:0;background:none;cursor:pointer}
+.speed input::-webkit-slider-runnable-track{height:2px;border-radius:1px;background:var(--border)}
+.speed input::-moz-range-track{height:2px;border-radius:1px;background:var(--border)}
+.speed input::-webkit-slider-thumb{-webkit-appearance:none;width:12px;height:12px;margin-top:-5px;border-radius:50%;border:0;background:var(--fg);transition:background .3s}
+.speed input::-moz-range-thumb{width:12px;height:12px;border-radius:50%;border:0;background:var(--fg);transition:background .3s}
+.speed.auto input::-webkit-slider-thumb{background:var(--accent)}
+.speed.auto input::-moz-range-thumb{background:var(--accent)}
+.speed input:focus-visible{outline:2px solid var(--ring);outline-offset:2px;border-radius:4px}
 .sep{width:1px;height:16px;background:var(--border)}
 @media (max-width:600px){.sep{display:none}}
 button:focus-visible{outline:2px solid var(--ring);outline-offset:2px}
@@ -103,7 +115,7 @@ button:focus-visible{outline:2px solid var(--ring);outline-offset:2px}
     <h2>why</h2>
     <p>it is langton's ant, from 1986. from an empty floor the road always comes at step 9,975. nobody has proved it comes from every start, but it always seems to.</p>
     <h2>try</h2>
-    <p>the dial sets the speed. when the road appears, slow down to hear its tune. click or drag on tiles to put things in its way, or add another ant. space plays, r starts again.</p>
+    <p>press play and it races through the mess, then slows down to arrive at the road on time. the slider takes over whenever you touch it. click or drag on tiles to put things in its way, or add another ant. space plays, r starts again.</p>
   </div>
 
   <section class="stage">
@@ -120,12 +132,13 @@ button:focus-visible{outline:2px solid var(--ring);outline-offset:2px}
       <button class="btn" id="add" aria-label="Add an ant"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="13" r="4" fill="currentColor" stroke="none"/><path d="M18 4v6"/><path d="M15 7h6"/></svg></button>
     </div>
     <span class="sep"></span>
-    <div class="tabs" role="group" aria-label="Speed" id="speed">
+    <label class="speed" id="speedbox">
       <span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 14 4-4"/><path d="M3.34 19a10 10 0 1 1 17.32 0"/></svg></span>
-      <button data-v="1">1</button><button data-v="4">4</button><button data-v="16">16</button><button data-v="64">64</button>
-    </div>
+      <input type="range" id="speed" min="0" max="1" step="any" value="1" aria-label="Speed">
+      <output id="speedval" for="speed">64</output>
+    </label>
     <div class="tabs" role="group" aria-label="Voice" id="voice">
-      <button data-v="pluck">pluck</button><button data-v="marimba">marimba</button><button data-v="blip">blip</button>
+      <button data-v="marimba">marimba</button><button data-v="pluck">pluck</button>
     </div>
   </nav>
 </main>
@@ -165,18 +178,31 @@ const freq = p => ROOT * 2 ** ((STEPS[p % 5] + 12 * Math.floor(p / 5)) / 12);
 /* ---------- Settings, kept in this browser ---------- */
 const store = (() => { try { return JSON.parse(localStorage.getItem('ant-highway') || '{}'); } catch { return {}; } })();
 const st = { pal: ['moss', 'ember', 'orchid', 'night'].includes(store.pal) ? store.pal : 'moss',
-  voice: ['pluck', 'marimba', 'blip'].includes(store.voice) ? store.voice : 'pluck',
-  speed: ['1', '4', '16', '64'].includes(store.speed) ? store.speed : '16' };
+  voice: ['marimba', 'pluck'].includes(store.voice) ? store.voice : 'marimba' };
 const save = () => { try { localStorage.setItem('ant-highway', JSON.stringify(st)); } catch {} };
 
 /* ---------- Time ----------
-   1 on the dial is 8 steps a second, so 64 is 512. Each speed has its own note length and level:
-   at 512 notes a second a long ring would pile up into mush and too many voices. */
-const BASE = 8;
-const LEN = { 1: 1.4, 4: 0.6, 16: 0.2, 64: 0.07 };        // note length, seconds
-const LEVEL = { 1: 1, 4: 0.62, 16: 0.38, 64: 0.22 };       // about 1 / sqrt(notes per second), by ear
+   Speed runs from 1 (8 steps a second) to 64 (512). The slider is logarithmic: its middle is 8, so
+   every doubling of speed is the same distance along it. Faster means shorter, quieter notes: at
+   512 notes a second a long ring would pile up into mush and too many voices.
+   Note length 1.4 s x speed^-0.72 (1.4 s at 1, 0.07 s at 64); level speed^-0.36 (1 at 1, 0.22 at 64),
+   both set by ear for the first version and kept. The notes are rendered for each doubling
+   (1, 2, 4 ... 64) and the nearest one is used; the level follows the speed exactly. */
+const BASE = 8, MAX = 64;
+const noteLen = s => 1.4 * s ** -0.72, level = s => s ** -0.36;
+const BUCKETS = [1, 2, 4, 8, 16, 32, 64], bucket = s => Math.min(6, Math.max(0, Math.round(Math.log2(s))));
+const toSpeed = v => MAX ** v, toSlider = s => Math.log(s) / Math.log(MAX);
+
+/* The auto slow-down (on by default; touching the slider turns it off until you start again).
+   Flat out until step 5,500, then down to 1 by step 9,975, where the road starts. In slider terms
+   it falls as 1 - x^2, x going 0 to 1 over those 4,475 steps: gently at first, then faster and
+   faster, so the speed is still dropping hard right before the road. From play that is about
+   11 s flat out, 91 s to the road, the last 500 steps (about 40 s) below speed 2.5. */
+const AUTO_FROM = 5500, ROAD = 9975;
+const autoSpeed = n => { const x = Math.min(1, Math.max(0, (n - AUTO_FROM) / (ROAD - AUTO_FROM))); return toSpeed(1 - x * x); };
+let auto = true, speed = MAX;
 let world = makeWorld();
-let rate = BASE * +st.speed, nextT = 0;                     // steps a second; audio time of the next step
+let rate = BASE * speed, nextT = 0;                         // steps a second; audio time of the next step
 const glow = [];                                            // recent flips {x, y, on, t}, drawn when heard
 
 /* ---------- Audio ---------- */
@@ -188,7 +214,7 @@ function setup() {
   ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' });
   const comp = ctx.createDynamicsCompressor();
   comp.threshold.value = -16; comp.ratio.value = 3; comp.attack.value = 0.004; comp.release.value = 0.2;
-  bus = ctx.createGain(); bus.gain.value = LEVEL[st.speed];
+  bus = ctx.createGain(); bus.gain.value = level(speed);
   const dry = ctx.createGain(), wet = ctx.createGain(), verb = ctx.createConvolver();
   wet.gain.value = 0.18; verb.buffer = room(2);
   bus.connect(dry).connect(comp); bus.connect(verb).connect(wet).connect(comp);
@@ -226,17 +252,12 @@ function render(voice, f, sr, len, bright = 1) {
       const x = 0.5 * (a + b) * loss, y = C * x + x1 - C * y1;  // average, then the fractional delay
       x1 = x; y1 = y; ring[r] = y; r = (r + 1) % L;
     }
-  } else if (voice === 'marimba') {
+  } else {
     // A struck bar: the note, plus its fourth harmonic, which a tuned bar is cut to have. The
     // higher one dies about four times faster, so the hit is bright and the tail is round.
     const t1 = Math.min(0.4, len / 4), t2 = t1 / 4, w = 2 * Math.PI * f / sr;
     for (let i = 0; i < n; i++) { const t = i / sr;
       d[i] = Math.sin(w * i) * Math.exp(-t / t1) + 0.35 * bright * Math.sin(4 * w * i) * Math.exp(-t / t2); }
-  } else {
-    // A blip: a sine and a little of its octave, gone almost at once.
-    const t1 = Math.min(0.07, len / 5), w = 2 * Math.PI * f / sr;
-    for (let i = 0; i < n; i++) { const t = i / sr;
-      d[i] = (Math.sin(w * i) + 0.2 * bright * Math.sin(2 * w * i)) * Math.exp(-t / t1); }
   }
   // A 1 ms fade in (no click at the start) and a fade out over the last 15%, so the end is silent.
   const fin = Math.floor(sr * 0.001), fout = Math.floor(n * 0.15);
@@ -245,18 +266,21 @@ function render(voice, f, sr, len, bright = 1) {
   let m = 0; for (const v of d) m = Math.max(m, Math.abs(v)); if (m) for (let i = 0; i < n; i++) d[i] /= m;
   return d;
 }
-// Every note the floor can play, rendered once per voice and speed. A tile turning lit plays the
-// note; a tile going dark plays the same note an octave down, quieter and softer.
+// Every note the floor can play, rendered once per voice for each doubling of speed (about 3.4 s
+// of sound per note in all). A tile turning lit plays the note; a tile going dark plays the same
+// note an octave down, quieter and softer.
 function ensureBank() {
-  const k = st.voice + st.speed; if (bank && bankKey === k) return;
-  const sr = ctx.sampleRate, len = LEN[st.speed], mk = (f, amp, br) => {
-    const d = render(st.voice, f, sr, len, br), b = ctx.createBuffer(1, d.length, sr), o = b.getChannelData(0);
-    for (let i = 0; i < d.length; i++) o[i] = d[i] * amp; return b; };
-  bank = []; for (let p = 0; p <= 10; p++) bank.push({ on: mk(freq(p), 0.5, 1), off: mk(freq(p) / 2, 0.22, 0.2) });
-  bankKey = k;
+  if (bank && bankKey === st.voice) return;
+  const sr = ctx.sampleRate;
+  bank = BUCKETS.map(sp => { const len = noteLen(sp), mk = (f, amp, br) => {
+      const d = render(st.voice, f, sr, len, br), b = ctx.createBuffer(1, d.length, sr), o = b.getChannelData(0);
+      for (let i = 0; i < d.length; i++) o[i] = d[i] * amp; return b; };
+    const notes = []; for (let p = 0; p <= 10; p++) notes.push({ on: mk(freq(p), 0.5, 1), off: mk(freq(p) / 2, 0.22, 0.2) });
+    return notes; });
+  bankKey = st.voice;
 }
 function note(i, p, on, t) {
-  const s = ctx.createBufferSource(); s.buffer = on ? bank[p].on : bank[p].off;
+  const n = bank[bucket(speed)][p], s = ctx.createBufferSource(); s.buffer = on ? n.on : n.off;
   s.connect(panFor(i)); s.start(t);
 }
 
@@ -267,6 +291,7 @@ function tick() {
   const now = ctx.currentTime, horizon = now + 0.08;
   if (nextT < now - 2) nextT = now;
   while (nextT <= horizon) {
+    if (auto && world.ants[0]) { speed = autoSpeed(world.ants[0].steps); rate = BASE * speed; }
     const late = nextT < now - 0.02;
     world.ants.forEach((a, i) => {
       const r = step(world, a), p = degree(r.x, r.y);
@@ -275,6 +300,7 @@ function tick() {
     });
     nextT += 1 / rate;
   }
+  bus.gain.setTargetAtTime(level(speed), now, 0.05);
   const keep = ctx.currentTime - 0.6; let cut = 0; while (cut < glow.length && glow[cut].t < keep) cut++;
   if (cut) glow.splice(0, cut);
 }
@@ -287,15 +313,17 @@ async function play() {
   playing = true; clearInterval(timer); timer = setInterval(tick, 25); tick();
 }
 async function pause() { playing = false; clearInterval(timer); if (ctx) await ctx.suspend(); }
-function setSpeed() {
-  rate = BASE * +st.speed;
+function setSpeed(s) {
+  speed = Math.min(MAX, Math.max(1, s)); rate = BASE * speed;
   if (!ctx) return;
-  bus.gain.setTargetAtTime(LEVEL[st.speed], ctx.currentTime, 0.05);
-  ensureBank();
+  bus.gain.setTargetAtTime(level(speed), ctx.currentTime, 0.05);
   if (playing) nextT = Math.max(ctx.currentTime + 0.02, Math.min(nextT, ctx.currentTime + 0.08));
 }
+// Touching the slider hands the speed to you until you start again.
+function setAuto(on) { auto = on; $('speedbox').classList.toggle('auto', on); }
 function reset() {
   world = makeWorld(); world.ants.push(makeAnt()); glow.length = 0;
+  setAuto(true); setSpeed(autoSpeed(0));
   cam.x = cam.y = cam.tx = cam.ty = 0;
   if (ctx) { pans.forEach(p => p.disconnect()); pans.length = 0; nextT = ctx.currentTime + 0.05; }
   addBtn.disabled = false; draw();
@@ -323,7 +351,7 @@ function follow(dt) {
   if (a.y + 0.5 > cam.ty + hy) cam.ty = a.y + 0.5 - hy; if (a.y + 0.5 < cam.ty - hy) cam.ty = a.y + 0.5 + hy;
   const k = Math.min(1, dt * 2.5); cam.x += (cam.tx - cam.x) * k; cam.y += (cam.ty - cam.y) * k;
 }
-const countEl = document.getElementById('count');
+const countEl = document.getElementById('count'), speedEl = document.getElementById('speed'), speedOut = document.getElementById('speedval');
 function draw() {
   const W = cv.clientWidth, H = cv.clientHeight; if (!W) return;
   const cs = W / VW, ox = W / 2 - cam.x * cs, oy = H / 2 - cam.y * cs;   // cell (x, y) sits at ox + x cs
@@ -355,6 +383,8 @@ function draw() {
   }
   const a = world.ants[0];
   countEl.textContent = a ? a.steps.toLocaleString('en') : '0';
+  if (auto) speedEl.value = toSlider(speed);
+  speedOut.textContent = speed < 9.95 ? speed.toFixed(1).replace(/\.0$/, '') : Math.round(speed);
 }
 let raf = 0, last = 0;
 function loop(t) { const dt = last ? (t - last) / 1000 : 0; last = t; follow(dt); draw(); raf = requestAnimationFrame(loop); }
@@ -389,7 +419,7 @@ function tabs(id, k, after) {
 }
 const showPal = () => document.documentElement.setAttribute('data-pal', st.pal);
 tabs('pals', 'pal', showPal); showPal();
-tabs('speed', 'speed', setSpeed);
+speedEl.addEventListener('input', () => { setAuto(false); setSpeed(toSpeed(+speedEl.value)); });
 tabs('voice', 'voice', () => ctx && ensureBank());
 
 function setPlayIcon() { $('ico-play').toggleAttribute('hidden', playing); $('ico-pause').toggleAttribute('hidden', !playing); $('play').setAttribute('aria-label', playing ? 'Pause' : 'Play'); }
@@ -424,7 +454,7 @@ addEventListener('keydown', e => {
 // For checks from the console or a test: the rule, the notes, the renders and a fresh-floor run.
 window.ant = {
   makeWorld, makeAnt, step, degree, freq, render: (v, f, len = 1.4) => render(v, f, ctx ? ctx.sampleRate : 48000, len),
-  get world() { return world; }, get ctx() { return ctx; }, get rate() { return rate; }, LEN, LEVEL,
+  get world() { return world; }, get ctx() { return ctx; }, get rate() { return rate; }, get speed() { return speed; }, get auto() { return auto; }, autoSpeed, noteLen, level, toSpeed, toSlider,
   // Run one ant from an empty floor and find where the road starts: the first step after which
   // every 104 steps moves it by the same amount.
   highway(n = 12000) {
