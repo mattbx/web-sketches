@@ -55,11 +55,12 @@ road's tune at its slowest. Touch the slider at any time to take over.
 | --- | --- | --- |
 | Speed | slider, 1 to 64 (x 8 steps a second) | the automatic slow-down, until you touch it |
 | Voice | marimba (the note and its 4th harmonic, a tuned bar), pluck (Karplus-Strong string, allpass-tuned) | marimba |
-| Theme | Moss, Ember, Orchid, Night blue | Moss |
+| Theme | Moss, Linen, Sage, Night blue | Moss |
 
-The themes sit on Drift violet's flat dark base (page L 0.244, tint 0.01), like Wet rims: Ember
-and Night blue are Tonalist's presets as they are; Moss and Orchid keep their preset's accent and
-move the base to the accent's hue. Lit tiles are the accent. Theme and voice are kept in the
+Moss and Night blue are dark, on Drift violet's flat dark base (page L 0.244, tint 0.01), like Wet
+rims: Night blue is Tonalist's preset as it is; Moss keeps its preset's accent and moves the base
+to the accent's hue, so it is green on green. Linen and Sage are the two light presets from
+Pendulum wave, as built there. The default stays dark, so the iris from the white gallery reads. Lit tiles are the accent. Theme and voice are kept in the
 browser's local storage.
 
 Press or drag on the floor to light or clear tiles (a drag paints every tile it crosses the same
@@ -74,7 +75,7 @@ arrow starts again from an empty floor. Keys: Space plays and pauses, r starts a
 Visible: `Ant highway`, `what is this?`, the notes (`what`, `why`, `try` and a short paragraph
 under each, in the page), the speed beside the slider (`64`, `22`, `1.8`...), `marimba`, `pluck`,
 the step count (for example `9,975`).
-Screen-reader labels: All experiments (the back arrow), Theme, Moss, Ember, Orchid, Night blue,
+Screen-reader labels: All experiments (the back arrow), Theme, Moss, Linen, Sage, Night blue,
 Play, Pause, Start again, Add an ant, Speed, Voice, Controls, Tiles and ants.
 
 ## Check

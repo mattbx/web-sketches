@@ -11,14 +11,16 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500&family=Geist+Mono:wght@400;500&display=swap">
 <style>
 @view-transition{navigation:auto}
-/* Four dark Tonalist themes, all on Drift violet's flat dark base (page L 0.244, tint 0.01), like Wet rims:
-   Ember and Night blue are their presets as they are; Moss and Orchid keep their preset's accent and
-   move the base to the accent's hue. Roles: page = bg, ink = text strong, quiet text = text dim,
+/* Four Tonalist themes. Moss (the default) and Night blue are dark, on Drift violet's flat dark base
+   (page L 0.244, tint 0.01), like Wet rims: Night blue is its preset as it is; Moss keeps its preset's
+   accent and moves the base to the accent's hue, so it is green on green. Linen and Sage are the two
+   light presets from Pendulum wave, as built there (Theme.build, Tonalist main 02ccbf3). The default
+   stays dark, so the iris from the white gallery reads. Roles: page = bg, ink = text strong, quiet text = text dim,
    panels = surface, rails = line, rings = line strong, chips = raised, lit tiles = accent. */
 :root{color-scheme:dark;--radius:0.625rem}
 :root[data-pal=moss]{--bg:oklch(0.244 0.0100 147.0);--fg:oklch(0.830 0.0020 147.0);--muted:oklch(0.281 0.0095 147.0);--muted-fg:oklch(0.584 0.0054 147.0);--border:oklch(0.358 0.0084 147.0);--ring:oklch(0.408 0.0078 147.0);--chip:oklch(0.308 0.0091 147.0);--accent:oklch(0.655 0.1110 147.0)}
-:root[data-pal=ember]{--bg:oklch(0.244 0.0100 304.0);--fg:oklch(0.830 0.0020 304.0);--muted:oklch(0.281 0.0095 304.0);--muted-fg:oklch(0.584 0.0054 304.0);--border:oklch(0.358 0.0084 304.0);--ring:oklch(0.408 0.0078 304.0);--chip:oklch(0.308 0.0091 304.0);--accent:oklch(0.747 0.1290 70.0)}
-:root[data-pal=orchid]{--bg:oklch(0.244 0.0100 340.0);--fg:oklch(0.830 0.0020 340.0);--muted:oklch(0.281 0.0095 340.0);--muted-fg:oklch(0.584 0.0054 340.0);--border:oklch(0.358 0.0084 340.0);--ring:oklch(0.408 0.0078 340.0);--chip:oklch(0.308 0.0091 340.0);--accent:oklch(0.740 0.1500 335.0)}
+:root[data-pal=linen]{color-scheme:light;--bg:oklch(0.920 0.0040 304);--fg:oklch(0.220 0.0060 304);--muted:oklch(0.955 0.0040 304);--muted-fg:oklch(0.514 0.0052 304);--border:oklch(0.880 0.0041 304);--ring:oklch(0.830 0.0043 304);--chip:oklch(0.990 0.0040 304);--accent:oklch(0.620 0.1400 60)}
+:root[data-pal=sage]{color-scheme:light;--bg:oklch(0.880 0.0220 127);--fg:oklch(0.300 0.0160 129);--muted:oklch(0.910 0.0220 127);--muted-fg:oklch(0.544 0.0185 128.2);--border:oklch(0.830 0.0215 127.2);--ring:oklch(0.790 0.0211 127.3);--chip:oklch(0.940 0.0220 127);--accent:oklch(0.450 0.0600 228)}
 :root[data-pal=night]{--bg:oklch(0.244 0.0100 304.0);--fg:oklch(0.830 0.0020 304.0);--muted:oklch(0.281 0.0095 304.0);--muted-fg:oklch(0.584 0.0054 304.0);--border:oklch(0.358 0.0084 304.0);--ring:oklch(0.408 0.0078 304.0);--chip:oklch(0.308 0.0091 304.0);--accent:oklch(0.620 0.1510 258.0)}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
@@ -103,8 +105,8 @@ button:focus-visible{outline:2px solid var(--ring);outline-offset:2px}
   <div class="right">
   <div class="pals" role="group" aria-label="Theme" id="pals">
     <button data-v="moss" aria-label="Moss" style="--a:oklch(0.244 0.0100 147.0);--b:oklch(0.655 0.1110 147.0)"></button>
-    <button data-v="ember" aria-label="Ember" style="--a:oklch(0.244 0.0100 304.0);--b:oklch(0.747 0.1290 70.0)"></button>
-    <button data-v="orchid" aria-label="Orchid" style="--a:oklch(0.244 0.0100 340.0);--b:oklch(0.740 0.1500 335.0)"></button>
+    <button data-v="linen" aria-label="Linen" style="--a:oklch(0.920 0.0040 304);--b:oklch(0.620 0.1400 60)"></button>
+    <button data-v="sage" aria-label="Sage" style="--a:oklch(0.880 0.0220 127);--b:oklch(0.450 0.0600 228)"></button>
     <button data-v="night" aria-label="Night blue" style="--a:oklch(0.244 0.0100 304.0);--b:oklch(0.620 0.1510 258.0)"></button>
   </div>
   <button class="what" popovertarget="about">what is this?</button>
@@ -174,7 +176,7 @@ const freq = p => ROOT * 2 ** ((STEPS[p % 5] + 12 * Math.floor(p / 5)) / 12);
 
 /* ---------- Settings, kept in this browser ---------- */
 const store = (() => { try { return JSON.parse(localStorage.getItem('ant-highway') || '{}'); } catch { return {}; } })();
-const st = { pal: ['moss', 'ember', 'orchid', 'night'].includes(store.pal) ? store.pal : 'moss',
+const st = { pal: ['moss', 'linen', 'sage', 'night'].includes(store.pal) ? store.pal : 'moss',
   voice: ['marimba', 'pluck'].includes(store.voice) ? store.voice : 'marimba' };
 const save = () => { try { localStorage.setItem('ant-highway', JSON.stringify(st)); } catch {} };
 
