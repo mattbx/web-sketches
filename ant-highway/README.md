@@ -21,8 +21,10 @@ road's tune at its slowest. Touch the slider at any time to take over.
   steps, then repeats one 104-step pattern for ever, moving 2 cells left and 2 down each time:
   the "highway". Nobody has proved that every start ends in a highway, but every one tried has.
 - The floor is endless: lit tiles are kept in a map keyed by cell, so only touched tiles are
-  stored. The window shows 100 x 60 cells and follows the first ant once it nears an edge, so
-  the road can run off for ever. The window's edges fade out rather than cut tiles off.
+  stored. The floor fills the whole page, behind the header and the controls; a cell is the
+  page's shorter side / 72, kept between 5 and 10 px, so the mess always fits. The view follows the
+  first ant once it nears an edge, so the road can run on for ever while the old mess slides off
+  the other side of the page.
 - A tile's note comes from x + y, folded every 20 cells into a zigzag 0, 1 ... 10 ... 1, onto A
   minor pentatonic from A3 (0 = A3, 5 = A4, 10 = A5). The road moves 2 left and 2 down each lap,
   so x + y is the same every lap and the road plays one fixed 104-note tune instead of drifting.
@@ -62,7 +64,7 @@ browser's local storage.
 
 Press or drag on the floor to light or clear tiles (a drag paints every tile it crosses the same
 way); with sound on, each one plays its note. The plus button adds an ant near the middle of the
-window, facing any way, up to four, each further left or right in the stereo picture. The round
+page, facing any way, up to four, each further left or right in the stereo picture. The round
 arrow starts again from an empty floor. Keys: Space plays and pauses, r starts again.
 
 `window.ant` exposes the rule, the notes, the renders and a fresh-floor run, for checks.
@@ -86,7 +88,7 @@ floor the road starts at step 9,975 and moves 2 cells on each axis every 104 ste
 Python run of the rule agrees); on the road the notes repeat exactly every 104 steps (100% of steps
 10,000 to 11,000) and before it they don't (under 50%; it measures about 9%); the tile notes
 (A3 220, C4 261.63, A4 440, A5 880, G4 392 at chosen cells); marimba and pluck within 3 cents at
-220, 440 and 880 Hz; every note at every rendered length ends at exactly 0; the slider gives 1, 8
+220, 440 and 880 Hz; every note at every rendered length ends at exactly 0; the floor fills a 1200 x 900 page with 10 px cells; the slider gives 1, 8
 and 64 at its start, middle and end; the slow-down gives 64, 64, 49.35, 1, 1 at steps 0, 8,000,
 8,987.5, 9,975 and 20,000, never speeds up, and reaches the road 36.7 s after play (15.6 s flat
 out); play starts on it at 64; touching the slider turns it off (2/3 along gives 16); the start is one ant on

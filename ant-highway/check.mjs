@@ -89,9 +89,11 @@ await pg.waitForTimeout(500);
 const s1 = await pg.evaluate(() => window.ant.world.ants[0].steps);
 check('paused ant stays put', s1 === 0, s1, 0);
 
+// The floor fills the page: 1200 x 900 gives cells of 900 / 72 = 12.5, kept to 10 px.
+const box = await pg.locator('#cv').boundingBox(), cell = await pg.evaluate(() => window.ant.cell);
+check('floor fills the page', box.width === 1200 && box.height === 900 && cell === 10, `${box.width} x ${box.height}, cell ${cell}`, '1200 x 900, cell 10');
 // Poking a tile: a press on cell (10, -5) lights it, a second press puts it out.
-const box = await pg.locator('#cv').boundingBox();
-const at = (x, y) => [box.x + box.width / 2 + (x + 0.5) * box.width / 100, box.y + box.height / 2 + (y + 0.5) * box.width / 100];
+const at = (x, y) => [box.x + box.width / 2 + (x + 0.5) * cell, box.y + box.height / 2 + (y + 0.5) * cell];
 await pg.mouse.click(...at(10, -5));
 const lit1 = await pg.evaluate(() => window.ant.world.lit.has((10 + 32768) * 65536 + (-5 + 32768)));
 await pg.mouse.click(...at(10, -5));

@@ -51,13 +51,13 @@ header{display:flex;justify-content:space-between;align-items:center;gap:16px}
 #about h2{margin:0 0 6px;font:inherit;color:var(--muted-fg)}
 #about p{margin:0 0 12px}
 #about p+h2{margin-top:24px}
-.stage{display:grid;place-items:center;padding-block:clamp(24px,6vh,72px)}
-.frame{width:min(100%,720px)}
-/* The floor has no edges, so the window's edges fade out rather than cut the tiles off. */
-canvas{display:block;width:100%;aspect-ratio:5/3;cursor:crosshair;touch-action:none;
-  mask-image:linear-gradient(to right,transparent,#000 9%,#000 91%,transparent),linear-gradient(to bottom,transparent,#000 12%,#000 88%,transparent);
-  mask-composite:intersect}
-.count{margin:14px 0 0;font:400 11px "Geist Mono",ui-monospace,monospace;color:var(--muted-fg);text-align:right;min-height:16px}
+/* The floor fills the page behind everything; the header and dock float on top and let clicks
+   through to it everywhere else. */
+main{position:relative;z-index:1;pointer-events:none}
+header>*,.dock>*,#about{pointer-events:auto}
+canvas{position:fixed;inset:0;width:100vw;height:100dvh;display:block;cursor:crosshair;touch-action:none;z-index:0}
+.count{position:fixed;right:clamp(20px,4vw,40px);bottom:clamp(20px,4vw,40px);margin:0;line-height:32px;font:400 11px/32px "Geist Mono",ui-monospace,monospace;color:var(--muted-fg);pointer-events:none}
+@media (max-width:720px){.count{bottom:auto;top:calc(clamp(20px,4vw,40px) + 36px)}}
 .dock{display:flex;flex-wrap:wrap;gap:10px 16px;justify-content:center;align-items:center}
 .btn{display:inline-grid;place-items:center;width:32px;height:32px;border:0;border-radius:calc(var(--radius)*.8);
   background:transparent;color:var(--fg);cursor:pointer;transition:background .15s,opacity .15s}
@@ -95,6 +95,8 @@ button:focus-visible{outline:2px solid var(--ring);outline-offset:2px}
 </style>
 </head>
 <body>
+<canvas id="cv" aria-label="Tiles and ants"></canvas>
+<p class="count" id="count">0</p>
 <main>
   <header>
   <div class="mark"><a class="back" href="../" aria-label="All experiments"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg></a>Ant highway</div>
@@ -118,12 +120,7 @@ button:focus-visible{outline:2px solid var(--ring);outline-offset:2px}
     <p>press play and it races through the mess, then slows down to arrive at the road on time. the slider takes over whenever you touch it. click or drag on tiles to put things in its way, or add another ant. space plays, r starts again.</p>
   </div>
 
-  <section class="stage">
-    <div class="frame">
-      <canvas id="cv" aria-label="Tiles and ants"></canvas>
-      <p class="count" id="count">0</p>
-    </div>
-  </section>
+  <div></div>
 
   <nav class="dock" aria-label="Controls">
     <div class="group">
@@ -331,9 +328,12 @@ function reset() {
 }
 
 /* ---------- Picture ----------
-   The window shows 100 x 60 cells. The camera stays still while the first ant is in the middle
-   part of the window and glides after it once it nears an edge, so the road can run off for ever. */
-const VW = 100, VH = 60;
+   The floor fills the page. A cell is the shorter side of the page / 72, kept between 5 and 10 px,
+   so the mess (about 49 x 45 cells by the time the road starts) always fits with room around it.
+   The camera stays still while the first ant is in the middle of the page and glides after it once
+   it nears an edge, so the road can run on for ever while the old mess slides off the other side. */
+let VW = 100, VH = 60, CS = 8;                               // page size in cells, cell size in px
+const cellSize = (w, h) => Math.min(10, Math.max(5, Math.min(w, h) / 72));
 const cam = { x: 0, y: 0, tx: 0, ty: 0 };
 const cv = document.getElementById('cv'), g2 = cv.getContext('2d');
 const col = { fg: '#ddd', mu: '#888', bd: '#444', ac: '#6a6', bg: '#222' };
@@ -341,13 +341,14 @@ function readColours() {
   for (const [k, id] of [['fg', 'p-fg'], ['mu', 'p-mu'], ['bd', 'p-bd'], ['ac', 'p-ac'], ['bg', 'p-bg']]) col[k] = getComputedStyle(document.getElementById(id)).color;
 }
 function size() { const r = cv.getBoundingClientRect(), dpr = Math.min(2, devicePixelRatio || 1);
+  CS = cellSize(r.width, r.height); VW = r.width / CS; VH = r.height / CS;
   cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr); g2.setTransform(dpr, 0, 0, dpr, 0, 0); }
 new ResizeObserver(() => { size(); draw(); }).observe(cv);
 new MutationObserver(() => { readColours(); draw(); }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-pal'] });
 
 function follow(dt) {
   const a = world.ants[0]; if (!a) return;
-  const hx = VW * 0.3, hy = VH * 0.28;
+  const hx = VW * 0.36, hy = VH * 0.3;
   if (a.x + 0.5 > cam.tx + hx) cam.tx = a.x + 0.5 - hx; if (a.x + 0.5 < cam.tx - hx) cam.tx = a.x + 0.5 + hx;
   if (a.y + 0.5 > cam.ty + hy) cam.ty = a.y + 0.5 - hy; if (a.y + 0.5 < cam.ty - hy) cam.ty = a.y + 0.5 + hy;
   const k = Math.min(1, dt * 2.5); cam.x += (cam.tx - cam.x) * k; cam.y += (cam.ty - cam.y) * k;
@@ -355,7 +356,7 @@ function follow(dt) {
 const countEl = document.getElementById('count'), speedEl = document.getElementById('speed'), speedOut = document.getElementById('speedval');
 function draw() {
   const W = cv.clientWidth, H = cv.clientHeight; if (!W) return;
-  const cs = W / VW, ox = W / 2 - cam.x * cs, oy = H / 2 - cam.y * cs;   // cell (x, y) sits at ox + x cs
+  const cs = CS, ox = W / 2 - cam.x * cs, oy = H / 2 - cam.y * cs;   // cell (x, y) sits at ox + x cs
   g2.clearRect(0, 0, W, H);                                  // the page shows through: no seam at the faded edges
   const x0 = Math.floor(cam.x - VW / 2) - 1, x1 = Math.ceil(cam.x + VW / 2) + 1, y0 = Math.floor(cam.y - VH / 2) - 1, y1 = Math.ceil(cam.y + VH / 2) + 1;
   // Lit tiles: the accent, a hair smaller than the cell so the floor shows between them.
@@ -395,7 +396,7 @@ raf = requestAnimationFrame(loop);
    A press flips the tile under it; a drag paints every tile it crosses the same way. With sound on,
    each flipped tile plays its note, so you can hear the floor before the ant gets there. */
 let paint = null;
-function cellAt(e) { const r = cv.getBoundingClientRect(), cs = r.width / VW;
+function cellAt(e) { const r = cv.getBoundingClientRect(), cs = CS;
   return { x: Math.floor(cam.x + (e.clientX - r.left - r.width / 2) / cs), y: Math.floor(cam.y + (e.clientY - r.top - r.height / 2) / cs) }; }
 function setTile(c, on) {
   const k = key(c.x, c.y); if (world.lit.has(k) === on) return;
@@ -455,7 +456,7 @@ addEventListener('keydown', e => {
 // For checks from the console or a test: the rule, the notes, the renders and a fresh-floor run.
 window.ant = {
   makeWorld, makeAnt, step, degree, freq, render: (v, f, len = 1.4) => render(v, f, ctx ? ctx.sampleRate : 48000, len),
-  get world() { return world; }, get ctx() { return ctx; }, get rate() { return rate; }, get speed() { return speed; }, get auto() { return auto; }, autoSpeed, noteLen, level, toSpeed, toSlider,
+  get world() { return world; }, get cell() { return CS; }, get ctx() { return ctx; }, get rate() { return rate; }, get speed() { return speed; }, get auto() { return auto; }, autoSpeed, noteLen, level, toSpeed, toSlider,
   // Run one ant from an empty floor and find where the road starts: the first step after which
   // every 104 steps moves it by the same amount.
   highway(n = 12000) {
