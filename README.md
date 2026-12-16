@@ -29,6 +29,7 @@ Nothing to install. Clone the repo, or download one sketch's `index.html`, and o
 
 | Sketch | What it is |
 | --- | --- |
+| [ant-highway](ant-highway/) | Langton's ant on a floor of tiles; every flip is a note. A mess for 9,975 steps, then it builds a road and the notes lock into a 104-step tune. |
 | [pendulum-wave](pendulum-wave/) | Fifteen pendulums, each plays a note as it swings through the middle. One chord, a ripple, interlocking groups, then one chord again every 60 s. |
 
 ## house style

@@ -1,0 +1,478 @@
+<!DOCTYPE html>
+<html lang="en" data-pal="moss">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ant highway</title>
+<meta name="claude:search" content="A browser toy where one ant walks a floor of tiles following Langton's ant rule and every tile it flips plays a note. For about ten thousand steps it wanders and makes a mess, then it builds a diagonal road and the notes lock into a looping tune. A speed slider with an automatic slow-down, two voices, click tiles to block it, add more ants. Dark moss green page.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 16 16%22%3E%3Cg fill=%22%23777%22%3E%3Ccircle cx=%223%22 cy=%223%22 r=%221.6%22/%3E%3Ccircle cx=%226%22 cy=%226%22 r=%221.6%22/%3E%3Ccircle cx=%229.5%22 cy=%229%22 r=%221.6%22/%3E%3Ccircle cx=%227%22 cy=%2212%22 r=%221.6%22/%3E%3Ccircle cx=%2212.5%22 cy=%2213.5%22 r=%221.6%22/%3E%3C/g%3E%3C/svg%3E">
+<script src="../transition.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500&family=Geist+Mono:wght@400;500&display=swap">
+<style>
+@view-transition{navigation:auto}
+/* Four Tonalist themes. Moss (the default) and Night blue are dark, on Drift violet's flat dark base
+   (page L 0.244, tint 0.01), like Wet rims: Night blue is its preset as it is; Moss keeps its preset's
+   accent and moves the base to the accent's hue, so it is green on green. Linen and Sage are the two
+   light presets from Pendulum wave, as built there (Theme.build, Tonalist main 02ccbf3). The default
+   stays dark, so the iris from the white gallery reads. Roles: page = bg, ink = text strong, quiet text = text dim,
+   panels = surface, rails = line, rings = line strong, chips = raised, lit tiles = accent. */
+:root{color-scheme:dark;--radius:0.625rem}
+:root[data-pal=moss]{--bg:oklch(0.244 0.0100 147.0);--fg:oklch(0.830 0.0020 147.0);--muted:oklch(0.281 0.0095 147.0);--muted-fg:oklch(0.584 0.0054 147.0);--border:oklch(0.358 0.0084 147.0);--ring:oklch(0.408 0.0078 147.0);--chip:oklch(0.308 0.0091 147.0);--accent:oklch(0.655 0.1110 147.0)}
+:root[data-pal=linen]{color-scheme:light;--bg:oklch(0.920 0.0040 304);--fg:oklch(0.220 0.0060 304);--muted:oklch(0.955 0.0040 304);--muted-fg:oklch(0.514 0.0052 304);--border:oklch(0.880 0.0041 304);--ring:oklch(0.830 0.0043 304);--chip:oklch(0.990 0.0040 304);--accent:oklch(0.620 0.1400 60)}
+:root[data-pal=sage]{color-scheme:light;--bg:oklch(0.880 0.0220 127);--fg:oklch(0.300 0.0160 129);--muted:oklch(0.910 0.0220 127);--muted-fg:oklch(0.544 0.0185 128.2);--border:oklch(0.830 0.0215 127.2);--ring:oklch(0.790 0.0211 127.3);--chip:oklch(0.940 0.0220 127);--accent:oklch(0.450 0.0600 228)}
+:root[data-pal=night]{--bg:oklch(0.244 0.0100 304.0);--fg:oklch(0.830 0.0020 304.0);--muted:oklch(0.281 0.0095 304.0);--muted-fg:oklch(0.584 0.0054 304.0);--border:oklch(0.358 0.0084 304.0);--ring:oklch(0.408 0.0078 304.0);--chip:oklch(0.308 0.0091 304.0);--accent:oklch(0.620 0.1510 258.0)}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--fg);font:400 13px/1.45 Geist,system-ui,-apple-system,sans-serif;
+  -webkit-font-smoothing:antialiased;overflow-x:clip;font-variant-numeric:tabular-nums;transition:background-color .4s,color .4s}
+main{min-height:100%;display:grid;grid-template-rows:auto 1fr auto;padding:clamp(20px,4vw,40px)}
+header{display:flex;justify-content:space-between;align-items:center;gap:16px}
+.mark{font-size:13px;color:var(--muted-fg);display:flex;align-items:center;gap:8px;white-space:nowrap}
+.back{display:inline-grid;place-items:center;width:24px;height:24px;margin-left:-4px;border-radius:calc(var(--radius)*.8);color:var(--muted-fg);transition:color .15s,translate .2s}
+.back:hover{color:var(--fg);translate:-2px 0}
+.back:focus-visible{outline:2px solid var(--ring);outline-offset:2px}
+.back svg{width:16px;height:16px}
+.right{display:flex;align-items:center;gap:clamp(16px,4vw,48px)}
+.pals{display:flex;gap:10px}
+.pals button{width:12px;height:12px;padding:0;border-radius:50%;cursor:pointer;border:1px solid var(--border);
+  background:linear-gradient(135deg,var(--a) 50%,var(--b) 50%);position:relative}
+.pals button::after{content:"";position:absolute;inset:-8px}
+.pals button[aria-pressed=true]{outline:1px solid var(--fg);outline-offset:3px}
+@media (max-width:420px){header{gap:12px}.pals{gap:8px}}
+.what{white-space:nowrap;border:0;padding:0;background:none;color:var(--fg);cursor:pointer;font:400 12px "Geist Mono",ui-monospace,monospace;
+  text-decoration:underline dashed var(--ring);text-underline-offset:4px;transition:text-decoration-color .15s}
+.what:hover{text-decoration-color:var(--fg)}
+#about{position:fixed;inset:auto;top:calc(clamp(20px,4vw,40px) + 36px);right:clamp(20px,4vw,40px);margin:0;
+  width:min(340px,calc(100vw - 40px));max-height:calc(100dvh - 120px);overflow:auto;padding:28px 28px 8px;border:0;
+  border-radius:calc(var(--radius)*1.6);background:var(--muted);color:var(--fg);font:400 12px/1.6 "Geist Mono",ui-monospace,monospace;
+  box-shadow:0 1px 2px oklch(0 0 0 / 4%);opacity:0;translate:0 -4px;
+  transition:opacity .18s,translate .18s,display .18s allow-discrete,overlay .18s allow-discrete}
+#about:popover-open{opacity:1;translate:0 0}
+@starting-style{#about:popover-open{opacity:0;translate:0 -4px}}
+#about h2{margin:0 0 6px;font:inherit;color:var(--muted-fg)}
+#about p{margin:0 0 12px}
+#about p+h2{margin-top:24px}
+/* The floor fills the page behind everything; the header and dock float on top and let clicks
+   through to it everywhere else. */
+main{position:relative;z-index:1;pointer-events:none}
+header>*,.dock>*,#about{pointer-events:auto}
+canvas{position:fixed;inset:0;width:100vw;height:100dvh;display:block;cursor:crosshair;touch-action:none;z-index:0}
+.count{position:fixed;right:clamp(20px,4vw,40px);bottom:clamp(20px,4vw,40px);margin:0;line-height:32px;font:400 11px/32px "Geist Mono",ui-monospace,monospace;color:var(--muted-fg);pointer-events:none}
+@media (max-width:720px){.count{bottom:auto;top:calc(clamp(20px,4vw,40px) + 36px)}}
+.dock{display:flex;flex-wrap:wrap;gap:10px 16px;justify-content:center;align-items:center}
+.btn{display:inline-grid;place-items:center;width:32px;height:32px;border:0;border-radius:calc(var(--radius)*.8);
+  background:transparent;color:var(--fg);cursor:pointer;transition:background .15s,opacity .15s}
+.btn:hover{background:var(--muted)}
+.btn:active{translate:0 1px}
+.btn:disabled{opacity:.35;cursor:default;background:transparent}
+.btn svg{width:16px;height:16px}
+.btn.main{background:var(--fg);color:var(--bg)}
+.btn.main:hover{background:color-mix(in oklch,var(--fg) 80%,transparent)}
+.tabs{display:inline-flex;height:32px;padding:3px;border-radius:var(--radius);background:var(--muted);gap:0}
+.tabs button{border:0;background:transparent;color:var(--muted-fg);border-radius:calc(var(--radius)*.8);
+  padding:0 10px;font:400 11px "Geist Mono",ui-monospace,monospace;cursor:pointer;display:inline-grid;place-items:center;min-width:32px}
+.tabs button:hover{color:var(--fg)}
+.tabs button[aria-pressed=true]{background:var(--chip);color:var(--fg);box-shadow:0 1px 2px oklch(0 0 0 / 8%)}
+.tabs .ico{display:inline-grid;place-items:center;width:24px;color:var(--muted-fg)}.tabs .ico svg{width:13px;height:13px}
+.group{display:inline-flex;gap:6px;align-items:center}
+/* Speed slider, in a pill like the tabs. The thumb wears the accent while the auto slow-down drives it. */
+.speed{display:inline-flex;align-items:center;gap:8px;height:32px;padding:0 12px 0 3px;border-radius:var(--radius);background:var(--muted)}
+.speed .ico{display:inline-grid;place-items:center;width:24px;color:var(--muted-fg)}.speed .ico svg{width:13px;height:13px}
+.speed output{min-width:2.4em;text-align:right;font:400 11px "Geist Mono",ui-monospace,monospace;color:var(--fg)}
+.speed input{-webkit-appearance:none;appearance:none;width:clamp(110px,18vw,170px);height:20px;margin:0;background:none;cursor:pointer}
+.speed input::-webkit-slider-runnable-track{height:2px;border-radius:1px;background:var(--border)}
+.speed input::-moz-range-track{height:2px;border-radius:1px;background:var(--border)}
+.speed input::-webkit-slider-thumb{-webkit-appearance:none;width:12px;height:12px;margin-top:-5px;border-radius:50%;border:0;background:var(--fg);transition:background .3s}
+.speed input::-moz-range-thumb{width:12px;height:12px;border-radius:50%;border:0;background:var(--fg);transition:background .3s}
+.speed.auto input::-webkit-slider-thumb{background:var(--accent)}
+.speed.auto input::-moz-range-thumb{background:var(--accent)}
+.speed input:focus-visible{outline:2px solid var(--ring);outline-offset:2px;border-radius:4px}
+.sep{width:1px;height:16px;background:var(--border)}
+@media (max-width:600px){.sep{display:none}}
+button:focus-visible{outline:2px solid var(--ring);outline-offset:2px}
+[hidden]{display:none!important}
+.probe{position:absolute;width:0;height:0;overflow:hidden}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<canvas id="cv" aria-label="Tiles and ants"></canvas>
+<p class="count" id="count">0</p>
+<main>
+  <header>
+  <div class="mark"><a class="back" href="../" aria-label="All experiments"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg></a>Ant highway</div>
+  <div class="right">
+  <div class="pals" role="group" aria-label="Theme" id="pals">
+    <button data-v="moss" aria-label="Moss" style="--a:oklch(0.244 0.0100 147.0);--b:oklch(0.655 0.1110 147.0)"></button>
+    <button data-v="linen" aria-label="Linen" style="--a:oklch(0.920 0.0040 304);--b:oklch(0.620 0.1400 60)"></button>
+    <button data-v="sage" aria-label="Sage" style="--a:oklch(0.880 0.0220 127);--b:oklch(0.450 0.0600 228)"></button>
+    <button data-v="night" aria-label="Night blue" style="--a:oklch(0.244 0.0100 304.0);--b:oklch(0.620 0.1510 258.0)"></button>
+  </div>
+  <button class="what" popovertarget="about">what is this?</button>
+  </div>
+  </header>
+  <div id="about" popover>
+    <h2>what</h2>
+    <p>one ant on an endless floor of tiles. on a dark tile it turns right, on a lit one it turns left. it flips the tile and steps on. every flip is a note.</p>
+    <p>for about ten thousand steps it makes a mess. then, out of nowhere, it starts building a road, and the mess turns into a tune that loops for ever.</p>
+    <h2>why</h2>
+    <p>it is langton's ant, from 1986. from an empty floor the road always comes at step 9,975. nobody has proved it comes from every start, but it always seems to.</p>
+    <h2>try</h2>
+    <p>press play and it races through the mess, then slows down to arrive at the road on time. the slider takes over whenever you touch it. click or drag on tiles to put things in its way, or add another ant. space plays, r starts again.</p>
+  </div>
+
+  <div></div>
+
+  <nav class="dock" aria-label="Controls">
+    <div class="group">
+      <button class="btn main" id="play" aria-label="Play"><svg viewBox="0 0 24 24" fill="currentColor" id="ico-play"><path d="M7 4.5v15l12-7.5z"/></svg><svg viewBox="0 0 24 24" fill="currentColor" id="ico-pause" hidden><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg></button>
+      <button class="btn" id="reset" aria-label="Start again"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg></button>
+      <button class="btn" id="add" aria-label="Add an ant"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="13" r="4" fill="currentColor" stroke="none"/><path d="M18 4v6"/><path d="M15 7h6"/></svg></button>
+    </div>
+    <span class="sep"></span>
+    <label class="speed" id="speedbox">
+      <span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 14 4-4"/><path d="M3.34 19a10 10 0 1 1 17.32 0"/></svg></span>
+      <input type="range" id="speed" min="0" max="1" step="any" value="1" aria-label="Speed">
+      <output id="speedval" for="speed">64</output>
+    </label>
+    <div class="tabs" role="group" aria-label="Voice" id="voice">
+      <button data-v="marimba">marimba</button><button data-v="pluck">pluck</button>
+    </div>
+  </nav>
+</main>
+<div class="probe" aria-hidden="true"><span id="p-fg" style="color:var(--fg)"></span><span id="p-mu" style="color:var(--muted-fg)"></span><span id="p-bd" style="color:var(--border)"></span><span id="p-ac" style="color:var(--accent)"></span><span id="p-bg" style="color:var(--bg)"></span></div>
+
+<script>
+{
+/* ---------- The ant ----------
+   Langton's ant (1986). On a dark tile it turns right, on a lit tile it turns left; either way it
+   flips the tile and steps forward one cell. From an empty floor it wanders for 9,975 steps, then
+   repeats one 104-step pattern for ever, each time 2 cells left and 2 cells down: the "highway".
+   The floor has no edges. Lit tiles live in a Map keyed by cell, so only what was touched is stored. */
+const DX = [0, 1, 0, -1], DY = [-1, 0, 1, 0];          // headings: up, right, down, left (y grows down)
+const key = (x, y) => (x + 32768) * 65536 + (y + 32768);
+function makeWorld() { return { lit: new Map(), ants: [] }; }
+function makeAnt(x = 0, y = 0, d = 0, pan = 0) { return { x, y, d, steps: 0, pan }; }
+// One step of one ant. Returns the cell it flipped and whether that tile is now lit.
+function step(w, a) {
+  const k = key(a.x, a.y), wasLit = w.lit.has(k), x = a.x, y = a.y;
+  if (wasLit) { a.d = (a.d + 3) % 4; w.lit.delete(k); }
+  else { a.d = (a.d + 1) % 4; w.lit.set(k, a.steps); }
+  a.x += DX[a.d]; a.y += DY[a.d]; a.steps++;
+  return { x, y, on: !wasLit };
+}
+
+/* ---------- Notes ----------
+   A tile's note comes from x + y, folded every 20 cells into a zigzag 0..10..0, then A minor
+   pentatonic from A3: 0 = A3, 5 = A4, 10 = A5. From an empty floor the road moves 2 left and 2
+   down per lap, so x + y on the road is the same every lap: it plays one fixed 104-note tune
+   instead of drifting. (A road the other way round, after you poke it, shifts x + y by 4 a lap,
+   so its tune climbs or falls a step each lap and comes back every 5 laps.) The fold, rather
+   than a wrap, means neighbouring tiles are always neighbouring notes. */
+const STEPS = [0, 3, 5, 7, 10], ROOT = 220;
+const degree = (x, y) => { const m = (((x + y) % 20) + 20) % 20; return m <= 10 ? m : 20 - m; };
+const freq = p => ROOT * 2 ** ((STEPS[p % 5] + 12 * Math.floor(p / 5)) / 12);
+
+/* ---------- Settings, kept in this browser ---------- */
+const store = (() => { try { return JSON.parse(localStorage.getItem('ant-highway') || '{}'); } catch { return {}; } })();
+const st = { pal: ['moss', 'linen', 'sage', 'night'].includes(store.pal) ? store.pal : 'moss',
+  voice: ['marimba', 'pluck'].includes(store.voice) ? store.voice : 'marimba' };
+const save = () => { try { localStorage.setItem('ant-highway', JSON.stringify(st)); } catch {} };
+
+/* ---------- Time ----------
+   Speed runs from 1 (8 steps a second) to 64 (512). The slider is logarithmic: its middle is 8, so
+   every doubling of speed is the same distance along it. Faster means shorter, quieter notes: at
+   512 notes a second a long ring would pile up into mush and too many voices.
+   Note length 1.4 s x speed^-0.72 (1.4 s at 1, 0.07 s at 64); level speed^-0.36 (1 at 1, 0.22 at 64),
+   both set by ear for the first version and kept. The notes are rendered for each doubling
+   (1, 2, 4 ... 64) and the nearest one is used; the level follows the speed exactly. */
+const BASE = 8, MAX = 64;
+const noteLen = s => 1.4 * s ** -0.72, level = s => s ** -0.36;
+const BUCKETS = [1, 2, 4, 8, 16, 32, 64], bucket = s => Math.min(6, Math.max(0, Math.round(Math.log2(s))));
+const toSpeed = v => MAX ** v, toSlider = s => Math.log(s) / Math.log(MAX);
+
+/* The auto slow-down (on by default; touching the slider turns it off until you start again).
+   Flat out until step 8,000, then down to 1 by step 9,975, where the road starts. In slider terms
+   it falls as 1 - x^4, x going 0 to 1 over those 1,975 steps: barely at first, then faster and
+   faster, so most of the drop comes in the last few hundred steps. From play that is about
+   15.6 s flat out and 36.7 s to the road. (The first try, from step 5,500 as 1 - x^2, took 91 s:
+   too slow.) AUTO_FROM and CURVE are the two knobs: later or higher means a quicker arrival. */
+const AUTO_FROM = 8000, CURVE = 4, ROAD = 9975;
+const autoSpeed = n => { const x = Math.min(1, Math.max(0, (n - AUTO_FROM) / (ROAD - AUTO_FROM))); return toSpeed(1 - x ** CURVE); };
+let auto = true, speed = MAX;
+let world = makeWorld();
+let rate = BASE * speed, nextT = 0;                         // steps a second; audio time of the next step
+const glow = [];                                            // recent flips {x, y, on, t}, drawn when heard
+
+/* ---------- Audio ---------- */
+let ctx = null, bus = null, playing = false, timer = 0;
+const pans = [];                                             // one stereo panner per ant
+let bank = null, bankKey = '';                               // rendered notes for this voice and speed
+
+function setup() {
+  ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' });
+  const comp = ctx.createDynamicsCompressor();
+  comp.threshold.value = -16; comp.ratio.value = 3; comp.attack.value = 0.004; comp.release.value = 0.2;
+  bus = ctx.createGain(); bus.gain.value = level(speed);
+  const dry = ctx.createGain(), wet = ctx.createGain(), verb = ctx.createConvolver();
+  wet.gain.value = 0.18; verb.buffer = room(2);
+  bus.connect(dry).connect(comp); bus.connect(verb).connect(wet).connect(comp);
+  comp.connect(ctx.destination);
+}
+// A small room: decaying stereo noise, so the notes have a little air.
+function room(sec) {
+  const sr = ctx.sampleRate, n = Math.floor(sr * sec), b = ctx.createBuffer(2, n, sr);
+  for (let c = 0; c < 2; c++) { const d = b.getChannelData(c); let lp = 0;
+    for (let i = 0; i < n; i++) { lp += 0.35 * ((Math.random() * 2 - 1) - lp); d[i] = lp * Math.exp(-5 * i / n) * (1 - Math.exp(-i / (sr * 0.004))); } }
+  return b;
+}
+function panFor(i) {
+  while (pans.length <= i) { const p = ctx.createStereoPanner(); p.pan.value = world.ants[pans.length] ? world.ants[pans.length].pan : 0; p.connect(bus); pans.push(p); }
+  return pans[i];
+}
+
+// One note as samples: f in Hz, len in seconds, bright 0..1.
+function render(voice, f, sr, len, bright = 1) {
+  const n = Math.floor(sr * len), d = new Float32Array(n);
+  if (voice === 'pluck') {
+    // Karplus-Strong: a burst of noise goes round a loop one period long, and each pass averages
+    // two neighbouring samples, so the highs die first, like a plucked string. The averaging makes
+    // the loop half a sample shorter than its buffer; a first-order allpass adds the missing
+    // fraction, so the tuning is exact rather than rounded to whole samples.
+    const total = sr / f, L = Math.floor(total + 0.4), frac = total + 0.5 - L, C = (1 - frac) / (1 + frac);
+    const ring = new Float32Array(L); let lp = 0;
+    const cut = 0.15 + 0.75 * bright;                       // the burst's own lowpass: a softer pluck for the low tick
+    for (let i = 0; i < L; i++) { lp += cut * ((Math.random() * 2 - 1) - lp); ring[i] = lp; }
+    const loss = 10 ** (-3 * total / sr / Math.max(0.3, len));   // per lap, about -60 dB by the end
+    let r = 0, x1 = 0, y1 = 0;
+    for (let i = 0; i < n; i++) {
+      const a = ring[r], b = ring[(r + 1) % L];
+      d[i] = a;
+      const x = 0.5 * (a + b) * loss, y = C * x + x1 - C * y1;  // average, then the fractional delay
+      x1 = x; y1 = y; ring[r] = y; r = (r + 1) % L;
+    }
+  } else {
+    // A struck bar: the note, plus its fourth harmonic, which a tuned bar is cut to have. The
+    // higher one dies about four times faster, so the hit is bright and the tail is round.
+    const t1 = Math.min(0.4, len / 4), t2 = t1 / 4, w = 2 * Math.PI * f / sr;
+    for (let i = 0; i < n; i++) { const t = i / sr;
+      d[i] = Math.sin(w * i) * Math.exp(-t / t1) + 0.35 * bright * Math.sin(4 * w * i) * Math.exp(-t / t2); }
+  }
+  // A 1 ms fade in (no click at the start) and a fade out over the last 15%, so the end is silent.
+  const fin = Math.floor(sr * 0.001), fout = Math.floor(n * 0.15);
+  for (let i = 0; i < fin && i < n; i++) d[i] *= i / fin;
+  for (let i = 0; i < fout; i++) d[n - 1 - i] *= i / fout;
+  let m = 0; for (const v of d) m = Math.max(m, Math.abs(v)); if (m) for (let i = 0; i < n; i++) d[i] /= m;
+  return d;
+}
+// Every note the floor can play, rendered once per voice for each doubling of speed (about 3.4 s
+// of sound per note in all). A tile turning lit plays the note; a tile going dark plays the same
+// note an octave down, quieter and softer.
+function ensureBank() {
+  if (bank && bankKey === st.voice) return;
+  const sr = ctx.sampleRate;
+  bank = BUCKETS.map(sp => { const len = noteLen(sp), mk = (f, amp, br) => {
+      const d = render(st.voice, f, sr, len, br), b = ctx.createBuffer(1, d.length, sr), o = b.getChannelData(0);
+      for (let i = 0; i < d.length; i++) o[i] = d[i] * amp; return b; };
+    const notes = []; for (let p = 0; p <= 10; p++) notes.push({ on: mk(freq(p), 0.5, 1), off: mk(freq(p) / 2, 0.22, 0.2) });
+    return notes; });
+  bankKey = st.voice;
+}
+function note(i, p, on, t) {
+  const n = bank[bucket(speed)][p], s = ctx.createBufferSource(); s.buffer = on ? n.on : n.off;
+  s.connect(panFor(i)); s.start(t);
+}
+
+// The scheduler: every 25 ms, run every step due in the next 80 ms and queue its note on the audio
+// clock, so the timing never wobbles with the page. Steps already late (the tab was hidden) still
+// happen, silently; more than 2 s behind, time skips ahead instead of racing to catch up.
+function tick() {
+  const now = ctx.currentTime, horizon = now + 0.08;
+  if (nextT < now - 2) nextT = now;
+  while (nextT <= horizon) {
+    if (auto && world.ants[0]) { speed = autoSpeed(world.ants[0].steps); rate = BASE * speed; }
+    const late = nextT < now - 0.02;
+    world.ants.forEach((a, i) => {
+      const r = step(world, a), p = degree(r.x, r.y);
+      if (!late) note(i, p, r.on, nextT);
+      glow.push({ x: r.x, y: r.y, on: r.on, t: nextT });
+    });
+    nextT += 1 / rate;
+  }
+  bus.gain.setTargetAtTime(level(speed), now, 0.05);
+  const keep = ctx.currentTime - 0.6; let cut = 0; while (cut < glow.length && glow[cut].t < keep) cut++;
+  if (cut) glow.splice(0, cut);
+}
+
+async function play() {
+  if (!ctx) setup();
+  ensureBank();
+  await ctx.resume();
+  nextT = ctx.currentTime + 0.05;
+  playing = true; clearInterval(timer); timer = setInterval(tick, 25); tick();
+}
+async function pause() { playing = false; clearInterval(timer); if (ctx) await ctx.suspend(); }
+function setSpeed(s) {
+  speed = Math.min(MAX, Math.max(1, s)); rate = BASE * speed;
+  if (!ctx) return;
+  bus.gain.setTargetAtTime(level(speed), ctx.currentTime, 0.05);
+  if (playing) nextT = Math.max(ctx.currentTime + 0.02, Math.min(nextT, ctx.currentTime + 0.08));
+}
+// Touching the slider hands the speed to you until you start again.
+function setAuto(on) { auto = on; $('speedbox').classList.toggle('auto', on); }
+function reset() {
+  world = makeWorld(); world.ants.push(makeAnt()); glow.length = 0;
+  setAuto(true); setSpeed(autoSpeed(0));
+  cam.x = cam.y = cam.tx = cam.ty = 0;
+  if (ctx) { pans.forEach(p => p.disconnect()); pans.length = 0; nextT = ctx.currentTime + 0.05; }
+  addBtn.disabled = false; draw();
+}
+
+/* ---------- Picture ----------
+   The floor fills the page. A cell is the shorter side of the page / 72, kept between 5 and 10 px,
+   so the mess (about 49 x 45 cells by the time the road starts) always fits with room around it.
+   The camera stays still while the first ant is in the middle of the page and glides after it once
+   it nears an edge, so the road can run on for ever while the old mess slides off the other side. */
+let VW = 100, VH = 60, CS = 8;                               // page size in cells, cell size in px
+const cellSize = (w, h) => Math.min(10, Math.max(5, Math.min(w, h) / 72));
+const cam = { x: 0, y: 0, tx: 0, ty: 0 };
+const cv = document.getElementById('cv'), g2 = cv.getContext('2d');
+const col = { fg: '#ddd', mu: '#888', bd: '#444', ac: '#6a6', bg: '#222' };
+function readColours() {
+  for (const [k, id] of [['fg', 'p-fg'], ['mu', 'p-mu'], ['bd', 'p-bd'], ['ac', 'p-ac'], ['bg', 'p-bg']]) col[k] = getComputedStyle(document.getElementById(id)).color;
+}
+function size() { const r = cv.getBoundingClientRect(), dpr = Math.min(2, devicePixelRatio || 1);
+  CS = cellSize(r.width, r.height); VW = r.width / CS; VH = r.height / CS;
+  cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr); g2.setTransform(dpr, 0, 0, dpr, 0, 0); }
+new ResizeObserver(() => { size(); draw(); }).observe(cv);
+new MutationObserver(() => { readColours(); draw(); }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-pal'] });
+
+function follow(dt) {
+  const a = world.ants[0]; if (!a) return;
+  const hx = VW * 0.36, hy = VH * 0.3;
+  if (a.x + 0.5 > cam.tx + hx) cam.tx = a.x + 0.5 - hx; if (a.x + 0.5 < cam.tx - hx) cam.tx = a.x + 0.5 + hx;
+  if (a.y + 0.5 > cam.ty + hy) cam.ty = a.y + 0.5 - hy; if (a.y + 0.5 < cam.ty - hy) cam.ty = a.y + 0.5 + hy;
+  const k = Math.min(1, dt * 2.5); cam.x += (cam.tx - cam.x) * k; cam.y += (cam.ty - cam.y) * k;
+}
+const countEl = document.getElementById('count'), speedEl = document.getElementById('speed'), speedOut = document.getElementById('speedval');
+function draw() {
+  const W = cv.clientWidth, H = cv.clientHeight; if (!W) return;
+  const cs = CS, ox = W / 2 - cam.x * cs, oy = H / 2 - cam.y * cs;   // cell (x, y) sits at ox + x cs
+  g2.clearRect(0, 0, W, H);                                  // the page shows through: no seam at the faded edges
+  const x0 = Math.floor(cam.x - VW / 2) - 1, x1 = Math.ceil(cam.x + VW / 2) + 1, y0 = Math.floor(cam.y - VH / 2) - 1, y1 = Math.ceil(cam.y + VH / 2) + 1;
+  // Lit tiles: the accent, a hair smaller than the cell so the floor shows between them.
+  g2.fillStyle = col.ac; g2.globalAlpha = 0.72;
+  const gap = cs > 5 ? 0.6 : 0.3;
+  for (const k of world.lit.keys()) {
+    const x = Math.floor(k / 65536) - 32768, y = (k % 65536) - 32768;
+    if (x < x0 || x > x1 || y < y0 || y > y1) continue;
+    g2.fillRect(ox + x * cs + gap / 2, oy + y * cs + gap / 2, cs - gap, cs - gap);
+  }
+  g2.globalAlpha = 1;
+  // Flips as they sound: a bright flash that fades over 0.4 s.
+  const heard = ctx ? ctx.currentTime - (ctx.outputLatency || ctx.baseLatency || 0) : 0;
+  g2.fillStyle = col.fg;
+  for (const f of glow) { const age = heard - f.t; if (age < 0 || age > 0.4) continue;
+    g2.globalAlpha = (1 - age / 0.4) ** 2 * (f.on ? 0.9 : 0.35);
+    g2.fillRect(ox + f.x * cs, oy + f.y * cs, cs, cs); }
+  g2.globalAlpha = 1;
+  // The ants: a round body with a short line showing which way it faces.
+  for (const a of world.ants) {
+    const cx = ox + (a.x + 0.5) * cs, cy = oy + (a.y + 0.5) * cs, r = Math.max(2.5, cs * 0.62);
+    g2.fillStyle = col.bg; g2.beginPath(); g2.arc(cx, cy, r + 1.5, 0, Math.PI * 2); g2.fill();
+    g2.fillStyle = col.fg; g2.beginPath(); g2.arc(cx, cy, r, 0, Math.PI * 2); g2.fill();
+    g2.strokeStyle = col.fg; g2.lineWidth = Math.max(1, cs * 0.22); g2.lineCap = 'round';
+    g2.beginPath(); g2.moveTo(cx, cy); g2.lineTo(cx + DX[a.d] * r * 1.9, cy + DY[a.d] * r * 1.9); g2.stroke();
+  }
+  const a = world.ants[0];
+  countEl.textContent = a ? a.steps.toLocaleString('en') : '0';
+  if (auto) speedEl.value = toSlider(speed);
+  speedOut.textContent = speed < 9.95 ? speed.toFixed(1).replace(/\.0$/, '') : Math.round(speed);
+}
+let raf = 0, last = 0;
+function loop(t) { const dt = last ? (t - last) / 1000 : 0; last = t; follow(dt); draw(); raf = requestAnimationFrame(loop); }
+raf = requestAnimationFrame(loop);
+
+/* ---------- Poking tiles ----------
+   A press flips the tile under it; a drag paints every tile it crosses the same way. With sound on,
+   each flipped tile plays its note, so you can hear the floor before the ant gets there. */
+let paint = null;
+function cellAt(e) { const r = cv.getBoundingClientRect(), cs = CS;
+  return { x: Math.floor(cam.x + (e.clientX - r.left - r.width / 2) / cs), y: Math.floor(cam.y + (e.clientY - r.top - r.height / 2) / cs) }; }
+function setTile(c, on) {
+  const k = key(c.x, c.y); if (world.lit.has(k) === on) return;
+  if (on) world.lit.set(k, -1); else world.lit.delete(k);
+  if (ctx && playing) { const t = ctx.currentTime + 0.005; note(0, degree(c.x, c.y), on, t); glow.push({ x: c.x, y: c.y, on, t }); }
+}
+cv.addEventListener('pointerdown', e => { cv.setPointerCapture(e.pointerId); const c = cellAt(e); paint = { on: !world.lit.has(key(c.x, c.y)), at: c }; setTile(c, paint.on); });
+cv.addEventListener('pointermove', e => { if (!paint) return; const c = cellAt(e);
+  // Fill in the cells between two pointer events, so a quick drag leaves no holes.
+  const n = Math.max(Math.abs(c.x - paint.at.x), Math.abs(c.y - paint.at.y));
+  for (let i = 1; i <= n; i++) setTile({ x: Math.round(paint.at.x + (c.x - paint.at.x) * i / n), y: Math.round(paint.at.y + (c.y - paint.at.y) * i / n) }, paint.on);
+  paint.at = c; });
+const endPaint = () => { paint = null; };
+cv.addEventListener('pointerup', endPaint); cv.addEventListener('pointercancel', endPaint);
+
+/* ---------- Controls ---------- */
+const $ = id => document.getElementById(id), addBtn = $('add');
+function tabs(id, k, after) {
+  const el = $(id), sync = () => el.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === st[k])));
+  el.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; st[k] = b.dataset.v; save(); sync(); after && after(); });
+  sync();
+}
+const showPal = () => document.documentElement.setAttribute('data-pal', st.pal);
+tabs('pals', 'pal', showPal); showPal();
+speedEl.addEventListener('input', () => { setAuto(false); setSpeed(toSpeed(+speedEl.value)); });
+tabs('voice', 'voice', () => ctx && ensureBank());
+
+function setPlayIcon() { $('ico-play').toggleAttribute('hidden', playing); $('ico-pause').toggleAttribute('hidden', !playing); $('play').setAttribute('aria-label', playing ? 'Pause' : 'Play'); }
+async function toggle() { if (playing) await pause(); else await play(); setPlayIcon(); }
+$('play').addEventListener('click', toggle);
+$('reset').addEventListener('click', reset);
+// Up to four ants. A new one lands somewhere near the middle of the window, facing any way,
+// and sits a little further left or right in the stereo picture than the last.
+const PANS = [0, -0.55, 0.55, -0.25];
+addBtn.addEventListener('click', () => {
+  const n = world.ants.length; if (n >= 4) return;
+  const a = makeAnt(Math.round(cam.x + (Math.random() - 0.5) * VW * 0.5), Math.round(cam.y + (Math.random() - 0.5) * VH * 0.5), Math.floor(Math.random() * 4), PANS[n]);
+  world.ants.push(a); if (ctx) panFor(n).pan.value = a.pan;
+  addBtn.disabled = world.ants.length >= 4;
+});
+addEventListener('keydown', e => {
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  if (e.code === 'Space') { e.preventDefault(); toggle(); }
+  else if (e.key === 'r') reset();
+});
+// A click outside the notes only closes them: it doesn't also start or change anything.
+{
+  const about = $('about'), what = document.querySelector('.what');
+  let swallow = false;
+  addEventListener('pointerdown', e => {
+    swallow = about.matches(':popover-open') && !about.contains(e.target) && !what.contains(e.target);
+    if (swallow) { e.stopPropagation(); }
+  }, { capture: true });
+  addEventListener('click', e => { if (swallow) { swallow = false; e.stopPropagation(); e.preventDefault(); } }, { capture: true });
+}
+
+// For checks from the console or a test: the rule, the notes, the renders and a fresh-floor run.
+window.ant = {
+  makeWorld, makeAnt, step, degree, freq, render: (v, f, len = 1.4) => render(v, f, ctx ? ctx.sampleRate : 48000, len),
+  get world() { return world; }, get cell() { return CS; }, get ctx() { return ctx; }, get rate() { return rate; }, get speed() { return speed; }, get auto() { return auto; }, autoSpeed, noteLen, level, toSpeed, toSlider,
+  // Run one ant from an empty floor and find where the road starts: the first step after which
+  // every 104 steps moves it by the same amount.
+  highway(n = 12000) {
+    const w = makeWorld(), a = makeAnt(); w.ants.push(a); const pos = [];
+    for (let i = 0; i < n; i++) { step(w, a); pos.push([a.x, a.y]); }
+    const d = i => (pos[i + 104][0] - pos[i][0]) + ',' + (pos[i + 104][1] - pos[i][1]);
+    const end = pos.length - 105, last = d(end); let t = end; while (t > 0 && d(t - 1) === last) t--;
+    return { start: t, shift: last };
+  }
+};
+
+reset(); readColours(); size(); draw();
+document.fonts && document.fonts.ready.then(() => { readColours(); draw(); });
+}
+</script>
+</body>
+</html>
