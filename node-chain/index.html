@@ -569,9 +569,10 @@ function handles(m) {
 let grab = null;
 big.addEventListener('pointerdown', e => {
   if (!sel || !ctx) return; const r = big.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
-  let best = null, bd = 28; for (const h of handles(sel)) { const d = Math.hypot(h.x - x, h.y - y); if (d < bd) { bd = d; best = h; } }
-  if (!best) { const hs = handles(sel); if (hs.length === 1) best = hs[0]; }
-  if (best) { e.preventDefault(); grab = { i: handles(sel).indexOf(best) }; try { big.setPointerCapture(e.pointerId); } catch {} best.set(x, y); }
+  // handles() builds fresh objects on every call, so remember the dot by its index in this one list.
+  const hs = handles(sel); let best = null, bd = 28; for (const h of hs) { const d = Math.hypot(h.x - x, h.y - y); if (d < bd) { bd = d; best = h; } }
+  if (!best && hs.length === 1) best = hs[0];
+  if (best) { e.preventDefault(); grab = { i: hs.indexOf(best) }; try { big.setPointerCapture(e.pointerId); } catch {} best.set(x, y); }
 });
 // Move and release are heard on the window, so a drag keeps going even if the browser drops the capture
 // or the pointer leaves the picture.
@@ -792,7 +793,9 @@ ensureAudio = function () { if (ctx) return; [...row.querySelectorAll('.card')].
 requestAnimationFrame(frame);
 
 // For checks: the effects and the wiring, usable on an OfflineAudioContext.
-window.nodechain = { TYPES, makeModule, setOn, wire, get chain() { return chain; }, get ctx() { return ctx; }, play, addType, rewire };
+// firstHandle: where the open picture's first dot is, in page coordinates (for the drag check).
+const firstHandle = () => { if (!sel) return null; const h = handles(sel)[0], r = big.getBoundingClientRect(); return h ? { x: r.left + h.x, y: r.top + h.y } : null; };
+window.nodechain = { firstHandle, TYPES, makeModule, setOn, wire, get chain() { return chain; }, get ctx() { return ctx; }, play, addType, rewire };
 }
 </script>
 </body>

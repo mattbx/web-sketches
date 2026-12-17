@@ -116,6 +116,26 @@ for (const c of cards) { await c.click({ position: { x: 20, y: 30 } }); await pg
 await pg.click('.card .led'); await pg.waitForTimeout(100);
 const offCount = await pg.$$eval('.card.off', a => a.length);
 check('bypass dot turns a card off', offCount === 1, offCount, '1');
+// Real mouse drags. A dot in the picture: open each card, grab its first dot, drag it 120 px left and 60 px up; some setting must move.
+for (let k = 0; k < 6; k++) {
+  const c = (await pg.$$('.card'))[k]; await c.click({ position: { x: 20, y: 30 } }); await pg.waitForTimeout(100);
+  const st = await pg.evaluate(k => { const N = window.nodechain, m = N.chain[k], c = document.querySelector('#big'), r = c.getBoundingClientRect();
+    return { type: m.type, p: JSON.stringify(m.p), x: r.left + c.clientWidth / 2, y: r.top + c.clientHeight / 2 }; }, k);
+  const hp = await pg.evaluate(() => window.nodechain.firstHandle());
+  if (!hp) continue;
+  await pg.mouse.move(hp.x, hp.y); await pg.mouse.down();
+  for (let i = 1; i <= 12; i++) { await pg.mouse.move(hp.x - i * 10, hp.y - i * 5); await pg.waitForTimeout(10); }
+  await pg.mouse.up();
+  const after = await pg.evaluate(k => JSON.stringify(window.nodechain.chain[k].p), k);
+  check(`drag a dot: ${st.type}`, after !== st.p, after, 'changed from ' + st.p);
+}
+// A card: drag the first card 300 px right; it must leave first place.
+{ const c = (await pg.$$('.card'))[0], r = await c.boundingBox(), first = await pg.evaluate(() => window.nodechain.chain[0].id);
+  await pg.mouse.move(r.x + 60, r.y + 60); await pg.mouse.down();
+  for (let i = 1; i <= 30; i++) { await pg.mouse.move(r.x + 60 + i * 10, r.y + 60); await pg.waitForTimeout(10); }
+  await pg.mouse.up(); await pg.waitForTimeout(200);
+  const now = await pg.evaluate(() => window.nodechain.chain[0].id);
+  check('drag a card to the right', now !== first, now, 'not ' + first); }
 check('no page errors', errs.length === 0, errs.length ? errs.join(' | ') : 0, '0');
 
 await b.close();
