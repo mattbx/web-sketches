@@ -29,6 +29,7 @@ Nothing to install. Clone the repo, or download one sketch's `index.html`, and o
 
 | Sketch | What it is |
 | --- | --- |
+| [node-chain](node-chain/) | An effect chain drawn as a patch: drag cards to reorder, tap to bypass, open one for a live picture of what it does. |
 | [pendulum-wave](pendulum-wave/) | Fifteen pendulums, each plays a note as it swings through the middle. One chord, a ripple, interlocking groups, then one chord again every 60 s. |
 
 ## house style

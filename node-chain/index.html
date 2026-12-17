@@ -1,0 +1,1236 @@
+<!DOCTYPE html>
+<html lang="en" data-pal="graphite">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Node chain</title>
+<meta name="claude:search" content="A browser effect chain drawn as nodes and cables. A built-in loop runs through drive, filter, echo, ring, crush and reverb cards you drag to reorder, add or bypass. Each card shows its own live waveform and opens a big live picture of what the effect does to the sound, with handles you drag. Monochrome, gritty, minimal.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 16 16%22%3E%3Cg fill=%22none%22 stroke=%22%23777%22 stroke-width=%221.4%22%3E%3Ccircle cx=%223%22 cy=%228%22 r=%221.6%22/%3E%3Ccircle cx=%2213%22 cy=%228%22 r=%221.6%22/%3E%3Cpath d=%22M4.6 8C7 8 7 4 8 4s1 4 3.4 4%22/%3E%3C/g%3E%3C/svg%3E">
+<script src="../transition.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500&family=Geist+Mono:wght@400;500&display=swap">
+<style>
+@view-transition{navigation:auto}
+/* Four Tonalist mono presets, built by @tonalist/core (build(), main dc2c475): page = bg, ink = text strong,
+   panels = surface, quiet text = text dim, rails = line, rings = line strong, chips = raised, marks = accent.
+   Graphite is Slate with its tint and accent chroma set to 0 before building: pure grey, the default. */
+:root{color-scheme:dark;--radius:0.625rem}
+:root[data-pal=graphite]{color-scheme:dark;--bg:oklch(0.170 0 0);--fg:oklch(0.920 0 0);--muted:oklch(0.205 0 0);--muted-fg:oklch(0.695 0 0);--border:oklch(0.290 0 0);--ring:oklch(0.340 0 0);--chip:oklch(0.240 0 0);--accent:oklch(0.860 0 0)}
+:root[data-pal=slate]{color-scheme:dark;--bg:oklch(0.220 0.0250 250);--fg:oklch(0.920 0.0150 250);--muted:oklch(0.255 0.0245 250);--muted-fg:oklch(0.710 0.0180 250);--border:oklch(0.340 0.0233 250);--ring:oklch(0.390 0.0226 250);--chip:oklch(0.290 0.0240 250);--accent:oklch(0.710 0.0850 250)}
+:root[data-pal=pine]{color-scheme:dark;--bg:oklch(0.210 0.0220 165);--fg:oklch(0.920 0.0120 165);--muted:oklch(0.245 0.0215 165);--muted-fg:oklch(0.707 0.0150 165);--border:oklch(0.330 0.0203 165);--ring:oklch(0.380 0.0196 165);--chip:oklch(0.280 0.0210 165);--accent:oklch(0.710 0.0850 165)}
+:root[data-pal=bone]{color-scheme:light;--bg:oklch(0.920 0.0090 85);--fg:oklch(0.240 0.0140 85);--muted:oklch(0.955 0.0090 85);--muted-fg:oklch(0.526 0.0119 85);--border:oklch(0.880 0.0093 85);--ring:oklch(0.830 0.0097 85);--chip:oklch(0.990 0.0090 85);--accent:oklch(0.420 0.0500 85)}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--fg);font:400 13px/1.45 Geist,system-ui,-apple-system,sans-serif;
+  -webkit-font-smoothing:antialiased;overflow-x:clip;font-variant-numeric:tabular-nums;transition:background-color .4s,color .4s}
+/* Grit: fine film grain over everything, and a soft vignette. Pure decoration, no events. */
+body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:50;opacity:.09;mix-blend-mode:overlay;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 1.4 -.2'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E")}
+body::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:49;
+  background:radial-gradient(120% 90% at 50% 40%,transparent 55%,color-mix(in oklch,var(--bg) 70%,black) 100%);opacity:.6}
+main{min-height:100%;display:grid;grid-template-rows:auto auto 1fr auto;gap:clamp(16px,3vh,28px);padding:clamp(20px,4vw,40px)}
+header{display:flex;justify-content:space-between;align-items:center;gap:16px}
+.mark{font-size:13px;color:var(--muted-fg);display:flex;align-items:center;gap:8px;white-space:nowrap}
+.back{display:inline-grid;place-items:center;width:24px;height:24px;margin-left:-4px;border-radius:calc(var(--radius)*.8);color:var(--muted-fg);transition:color .15s,translate .2s}
+.back:hover{color:var(--fg);translate:-2px 0}
+.back svg{width:16px;height:16px}
+.right{display:flex;align-items:center;gap:clamp(16px,4vw,48px)}
+.pals{display:flex;gap:10px}
+.pals button{width:12px;height:12px;padding:0;border-radius:50%;cursor:pointer;border:1px solid var(--border);
+  background:linear-gradient(135deg,var(--a) 50%,var(--b) 50%);position:relative}
+.pals button::after{content:"";position:absolute;inset:-8px}
+.pals button[aria-pressed=true]{outline:1px solid var(--fg);outline-offset:3px}
+.what{border:0;padding:0;background:none;color:var(--fg);cursor:pointer;font:400 12px "Geist Mono",ui-monospace,monospace;white-space:nowrap;
+  text-decoration:underline dashed var(--ring);text-underline-offset:4px;transition:text-decoration-color .15s}
+.what:hover{text-decoration-color:var(--fg)}
+#about{position:fixed;inset:auto;top:calc(clamp(20px,4vw,40px) + 36px);right:clamp(20px,4vw,40px);margin:0;z-index:60;
+  width:min(340px,calc(100vw - 40px));max-height:calc(100dvh - 120px);overflow:auto;padding:28px 28px 8px;border:0;
+  border-radius:calc(var(--radius)*1.6);background:var(--muted);color:var(--fg);font:400 12px/1.6 "Geist Mono",ui-monospace,monospace;
+  opacity:0;translate:0 -4px;transition:opacity .18s,translate .18s,display .18s allow-discrete,overlay .18s allow-discrete}
+#about:popover-open{opacity:1;translate:0 0}
+@starting-style{#about:popover-open{opacity:0;translate:0 -4px}}
+#about h2{margin:0 0 6px;font:inherit;color:var(--muted-fg)}
+#about p{margin:0 0 12px}
+#about p+h2{margin-top:24px}
+.mono{font-family:"Geist Mono",ui-monospace,monospace}
+.cap{font:400 10.5px "Geist Mono",ui-monospace,monospace;letter-spacing:.14em;text-transform:uppercase;color:var(--muted-fg)}
+
+/* ---------- The patch: IN, cards, OUT, cables drawn behind ---------- */
+.patch{position:relative;border-radius:calc(var(--radius)*1.6);background:var(--muted);
+  background-image:radial-gradient(circle,var(--border) 1px,transparent 1.2px);background-size:24px 24px;background-position:12px 12px;
+  padding:56px 24px 40px;overflow-x:auto;overflow-y:hidden}
+.patch .cap.top{position:absolute;left:20px;top:16px}
+.patch .cap.lat{position:absolute;right:20px;top:16px}
+.row{position:relative;display:flex;align-items:center;gap:clamp(24px,2.4vw,56px);width:max-content;margin:0 auto;padding:6px 4px}
+svg.cables{position:absolute;inset:0;pointer-events:none;overflow:visible;z-index:0}
+svg.cables path{fill:none;stroke:var(--ring);stroke-width:1.2}
+svg.cables path.flow{stroke:var(--fg);stroke-width:1.4;stroke-dasharray:2 14;stroke-linecap:round;opacity:.7}
+.pill{position:relative;z-index:1;height:40px;padding:0 20px;border:1px solid var(--border);border-radius:999px;background:var(--bg);
+  display:grid;place-items:center;font:400 11px "Geist Mono",ui-monospace,monospace;letter-spacing:.2em;color:var(--muted-fg)}
+.port{position:absolute;top:50%;width:11px;height:11px;margin-top:-5.5px;border-radius:50%;border:1.4px solid var(--fg);background:var(--bg);z-index:2}
+.port.l{left:-6px}.port.r{right:-6px}
+.card{position:relative;z-index:1;width:168px;height:96px;padding:12px 14px 10px;border:1px solid var(--border);border-radius:calc(var(--radius)*1.4);
+  background:var(--bg);cursor:grab;user-select:none;touch-action:none;transition:border-color .15s,opacity .2s,box-shadow .2s}
+.card:hover{border-color:var(--ring)}
+.card.sel{border-color:var(--fg);box-shadow:0 0 0 1px var(--fg),0 0 24px -6px color-mix(in oklch,var(--fg) 40%,transparent)}
+.card.off .name,.card.off .sub,.card.off canvas{opacity:.35}
+.card.drag{cursor:grabbing;z-index:5;box-shadow:0 18px 40px -12px oklch(0 0 0 / 60%);transition:none}
+.card .name{font-size:14px;line-height:1.2}
+.card .sub{font:400 10.5px "Geist Mono",ui-monospace,monospace;color:var(--muted-fg);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.card canvas{position:absolute;left:14px;right:14px;bottom:10px;width:calc(100% - 28px);height:26px}
+.card .led,.card .x{position:absolute;top:9px;width:20px;height:20px;border:0;padding:0;background:none;cursor:pointer;display:grid;place-items:center;color:var(--muted-fg)}
+.card .led{right:8px}
+.card .led i{width:7px;height:7px;border-radius:50%;background:var(--fg);box-shadow:0 0 8px var(--fg)}
+.card.off .led i{background:transparent;box-shadow:none;outline:1px solid var(--ring)}
+.card .x{right:30px;opacity:0;transition:opacity .15s}
+.card:hover .x{opacity:1}
+.card .x:hover,.card .led:hover{color:var(--fg)}
+.card .x svg{width:12px;height:12px}
+.add{position:relative;z-index:1;width:40px;height:40px;border-radius:50%;border:1px dashed var(--ring);background:var(--bg);color:var(--muted-fg);
+  cursor:pointer;display:grid;place-items:center;transition:color .15s,border-color .15s}
+.add:hover{color:var(--fg);border-color:var(--fg)}
+.add svg{width:16px;height:16px}
+#menu{position:fixed;inset:auto;margin:0;border:1px solid var(--border);border-radius:calc(var(--radius)*1.4);background:var(--muted);color:var(--fg);
+  padding:16px 18px;width:min(360px,calc(100vw - 32px));z-index:60;opacity:0;transition:opacity .15s,display .15s allow-discrete,overlay .15s allow-discrete}
+#menu:popover-open{opacity:1}
+@starting-style{#menu:popover-open{opacity:0}}
+#menu ul{list-style:none;margin:10px 0 0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:2px 8px}
+#menu button{width:100%;text-align:left;border:0;background:none;color:inherit;padding:8px 10px;border-radius:calc(var(--radius)*.8);cursor:pointer;font:inherit}
+#menu button:hover,#menu button:focus-visible{background:var(--chip);outline:none}
+#menu button span{display:block;font:400 10.5px "Geist Mono",ui-monospace,monospace;color:var(--muted-fg)}
+
+/* ---------- The open card: one big live picture, handles, readback, rail ---------- */
+.panel{display:grid;grid-template-columns:1fr;gap:10px;align-content:start;width:min(100%,920px);margin:0 auto}
+.panel .head{display:flex;align-items:baseline;gap:14px}
+.panel .title{font-size:26px;letter-spacing:-.01em}
+.view{position:relative;border-radius:calc(var(--radius)*1.6);background:var(--muted);overflow:hidden}
+.view canvas{display:block;width:100%;height:clamp(220px,34vh,340px);touch-action:none}
+.view .legend{position:absolute;left:18px;top:14px}
+.view .key{position:absolute;right:18px;top:14px}
+.say{font:400 12px "Geist Mono",ui-monospace,monospace;color:var(--fg);min-height:1.5em;text-align:center}
+.rail{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:4px 18px;width:min(100%,560px);margin:4px auto 0}
+.rail .hint{grid-column:2;font:400 11px "Geist Mono",ui-monospace,monospace;color:var(--muted-fg);text-align:center}
+.rail .hint b{color:var(--fg);font-weight:400;margin-left:10px}
+input[type=range]{-webkit-appearance:none;appearance:none;background:transparent;width:100%;height:22px;cursor:pointer}
+input[type=range]::-webkit-slider-runnable-track{height:2px;background:linear-gradient(90deg,var(--fg) var(--p,50%),var(--border) var(--p,50%));border-radius:2px}
+input[type=range]::-moz-range-track{height:2px;background:linear-gradient(90deg,var(--fg) var(--p,50%),var(--border) var(--p,50%))}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:6px;height:22px;margin-top:-10px;border-radius:3px;background:var(--fg)}
+input[type=range]::-moz-range-thumb{width:6px;height:22px;border:0;border-radius:3px;background:var(--fg)}
+
+.dock{display:flex;flex-wrap:wrap;gap:10px 16px;justify-content:center;align-items:center}
+.btn{display:inline-grid;place-items:center;width:32px;height:32px;border:0;border-radius:calc(var(--radius)*.8);background:transparent;color:var(--fg);cursor:pointer;transition:background .15s}
+.btn:hover{background:var(--muted)}
+.btn svg{width:16px;height:16px}
+.btn.main{background:var(--fg);color:var(--bg)}
+.tabs{display:inline-flex;height:32px;padding:3px;border-radius:var(--radius);background:var(--muted)}
+.tabs button{border:0;background:transparent;color:var(--muted-fg);border-radius:calc(var(--radius)*.8);padding:0 10px;font:400 11px "Geist Mono",ui-monospace,monospace;cursor:pointer;min-width:32px}
+.tabs button:hover{color:var(--fg)}
+.tabs button[aria-pressed=true]{background:var(--chip);color:var(--fg)}
+.meter{width:120px;height:2px;background:var(--border);position:relative;border-radius:2px;overflow:hidden}
+.meter b{position:absolute;inset:0 auto 0 0;width:0;background:var(--fg)}
+.drop{outline:1px dashed var(--ring);outline-offset:-10px}
+button:focus-visible,.card:focus-visible{outline:2px solid var(--ring);outline-offset:2px}
+[hidden]{display:none!important}
+.probe{position:absolute;width:0;height:0;overflow:hidden}
+@media (max-width:600px){.row{gap:40px}.card{width:148px}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+.splitblock{position:relative;z-index:1;display:flex;align-items:center;gap:clamp(24px,2.4vw,56px)}
+.splitblock.drag{z-index:5}
+.lanes{display:flex;flex-direction:column;gap:30px}
+.lane{position:relative;display:flex;align-items:center;gap:clamp(24px,2.4vw,56px);min-height:96px}
+.lane::before{content:attr(data-name);position:absolute;left:2px;top:-19px;font:400 10px "Geist Mono",ui-monospace,monospace;letter-spacing:.14em;text-transform:uppercase;color:var(--muted-fg)}
+.merge{position:relative;z-index:2;width:11px;height:11px;border-radius:50%;border:1.4px solid var(--fg);background:var(--bg)}
+.add.sm{width:30px;height:30px}.add.sm svg{width:13px;height:13px}
+.card,#big,.row{-webkit-user-select:none;user-select:none;-webkit-user-drag:none;touch-action:none}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div class="mark"><a class="back" href="../" aria-label="All experiments"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg></a>Node chain</div>
+    <div class="right">
+      <div class="pals" role="group" aria-label="Theme" id="pals">
+        <button data-v="graphite" aria-label="Graphite" style="--a:oklch(0.170 0 0);--b:oklch(0.860 0 0)"></button>
+        <button data-v="slate" aria-label="Slate" style="--a:oklch(0.220 0.025 250);--b:oklch(0.710 0.085 250)"></button>
+        <button data-v="pine" aria-label="Pine" style="--a:oklch(0.210 0.022 165);--b:oklch(0.710 0.085 165)"></button>
+        <button data-v="bone" aria-label="Bone" style="--a:oklch(0.920 0.009 85);--b:oklch(0.420 0.050 85)"></button>
+      </div>
+      <button class="what" popovertarget="about">what is this?</button>
+    </div>
+  </header>
+  <div id="about" popover>
+    <h2>what</h2>
+    <p>an effect chain drawn as a patch. a little loop goes in on the left, through the cards, and out on the right.</p>
+    <p>each card shows what leaves it. click one and it opens big, as a live picture of what it does to the sound.</p>
+    <h2>why</h2>
+    <p>a study in effect pictures: the dots you drag are the settings, before sits faint and after sits bright, and one line says it back in words.</p>
+    <h2>try</h2>
+    <p>drag a card to move it along its row. the dot on a card turns it off, + adds one. split sends the highs and lows through rows of their own; drag a card up or down to change rows. drag the dots in the big picture. drop in your own sound. space plays, b bypasses, delete removes.</p>
+  </div>
+
+  <section class="patch" id="patch" aria-label="Effect chain">
+    <span class="cap top">chain</span><span class="cap lat" id="lat"></span>
+    <div class="row" id="row">
+      <svg class="cables" id="cables" aria-hidden="true"></svg>
+      <div class="pill" id="pin">IN<span class="port r"></span></div>
+      <button class="add" id="add" aria-label="Add an effect" popovertarget="menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
+      <div class="pill" id="pout"><span class="port l"></span>OUT</div>
+    </div>
+  </section>
+  <div id="menu" popover><span class="cap" id="menuCap">add after the last card</span><ul id="menuList"></ul></div>
+
+  <section class="panel" id="panel">
+    <div class="head"><span class="title" id="ptitle"></span><span class="cap" id="psub"></span></div>
+    <div class="view"><canvas id="big" aria-label="Live picture of the open effect"></canvas><span class="cap legend" id="legend"></span><span class="cap key" id="pkey"></span></div>
+    <div class="say" id="say" aria-live="polite"></div>
+    <div class="rail"><span class="cap" id="rlab"></span><input type="range" id="rail" min="0" max="1" step="0.001"><span class="hint" id="rhint"></span></div>
+  </section>
+
+  <nav class="dock" aria-label="Controls">
+    <button class="btn main" id="play" aria-label="Play"><svg viewBox="0 0 24 24" fill="currentColor" id="ico-play"><path d="M7 4.5v15l12-7.5z"/></svg><svg viewBox="0 0 24 24" fill="currentColor" id="ico-pause" hidden><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg></button>
+    <div class="tabs" role="group" aria-label="Source" id="src">
+      <button data-v="loop">loop</button><button data-v="file">file</button>
+    </div>
+    <button class="btn" id="open" aria-label="Load a sound file"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m17 8-5-5-5 5"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/></svg></button>
+    <input type="file" id="file" accept="audio/*" hidden>
+    <div class="meter" aria-hidden="true"><b id="lvl"></b></div>
+  </nav>
+</main>
+<div class="probe" aria-hidden="true"><span id="p-fg" style="color:var(--fg)"></span><span id="p-mu" style="color:var(--muted-fg)"></span><span id="p-bd" style="color:var(--border)"></span><span id="p-rg" style="color:var(--ring)"></span><span id="p-bg" style="color:var(--muted)"></span></div>
+
+<script>
+{
+/* ================= Effects =================
+   Every effect is the same shape: input -> [dry gain] -> output and input -> [its own nodes] -> [wet gain] -> output.
+   On: dry 0, wet 1. Off: dry 1, wet 0, so an off card passes the sound through bit for bit.
+   The switch is a 30 ms ramp, so no click. Each effect keeps its settings in p, in 0..1 "knob" units,
+   and says how they map to real units in its own functions. build() works on any AudioContext,
+   including an OfflineAudioContext, so the checks render the very same graph. */
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const logMap = (u, lo, hi) => lo * (hi / lo) ** u, logInv = (v, lo, hi) => Math.log(v / lo) / Math.log(hi / lo);
+const hz = f => f >= 1000 ? (f / 1000).toFixed(f >= 10000 ? 0 : 1) + ' kHz' : Math.round(f) + ' Hz';
+const ms = s => s >= 1 ? s.toFixed(2) + ' s' : Math.round(s * 1000) + ' ms';
+const pct = u => Math.round(u * 100) + ' %';
+
+// Seeded random, so a reverb tail is the same on every load (mulberry32).
+const rng = seed => () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+
+let beatZero = 0;   // audio time of the loop's first beat; pump locks to it
+const PLUS = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>';
+const TYPES = {
+  drive: {
+    name: 'Drive', desc: 'soft clip, warm to hard',
+    p: { drive: 0.45, tone: 0.75 },
+    rail: { key: 'tone', label: 'tone', hint: 'darker or brighter after the clip' },
+    k: p => 10 ** (p.drive * 30 / 20),                 // 0..30 dB of push into tanh
+    toneHz: p => logMap(p.tone, 600, 18000),
+    build(ctx, m) {
+      const sh = ctx.createWaveShaper(); sh.oversample = '4x';
+      const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.Q.value = 0.5;
+      m.inp.connect(sh).connect(lp).connect(m.wet); m.n = { sh, lp };
+    },
+    apply(m, t) {
+      const k = this.k(m.p), n = 2049, c = new Float32Array(n);
+      for (let i = 0; i < n; i++) { const x = i / (n - 1) * 2 - 1; c[i] = Math.tanh(k * x) / Math.tanh(k); }
+      m.n.sh.curve = c; m.n.lp.frequency.setTargetAtTime(this.toneHz(m.p), t, 0.02);
+    },
+    sub: p => '+' + Math.round(p.drive * 30) + ' dB',
+    say: p => p.drive < 0.1 ? 'barely touched, the wave stays round'
+      : `pushed ${Math.round(p.drive * 30)} dB into the curve, the peaks fold flat${p.drive > 0.7 ? ' and the hiss comes up' : ''}`,
+    legend: 'curve: in across, out up', key: 'the dot is the music'
+  },
+  filter: {
+    name: 'Filter', desc: 'low-pass with a ringing edge',
+    p: { freq: 0.55, q: 0.35 },
+    rail: { key: 'q', label: 'peak', hint: 'how much the edge rings' },
+    f: p => logMap(p.freq, 40, 18000), Q: p => logMap(p.q, 0.5, 20),   // Web Audio's low-pass Q is in dB: the height of the peak
+    build(ctx, m) { const bq = ctx.createBiquadFilter(); bq.type = 'lowpass'; m.inp.connect(bq).connect(m.wet); m.n = { bq }; },
+    apply(m, t) { m.n.bq.frequency.setTargetAtTime(this.f(m.p), t, 0.015); m.n.bq.Q.setTargetAtTime(this.Q(m.p), t, 0.015); },
+    sub: function (p) { return hz(this.f(p)) + ' · +' + this.Q(p).toFixed(1) + ' dB'; },
+    say: function (p) { const q = this.Q(p); return `everything above ${hz(this.f(p))} fades away${q > 6 ? ', the edge sings' : q > 2 ? ', the edge rings a little' : ''}`; },
+    legend: 'dashed: in   solid: out', key: 'drag the peak'
+  },
+  echo: {
+    name: 'Echo', desc: 'repeats that darken',
+    p: { time: 0.45, fb: 0.45, tone: 0.55 },
+    rail: { key: 'tone', label: 'tone', hint: 'how fast the repeats lose their top' },
+    sec: p => logMap(p.time, 0.06, 1.2), FB: p => p.fb * 0.92, toneHz: p => logMap(p.tone, 700, 16000),
+    // A delay inside a Web Audio feedback loop runs one render quantum (128 samples) late per lap,
+    // measured in Chromium. So the first repeat comes from its own delay (d), and the loop's delay (dl)
+    // is shortened by 128 samples: every repeat then lands on the beat.
+    build(ctx, m) {
+      const d = ctx.createDelay(2), dl = ctx.createDelay(2), lp = ctx.createBiquadFilter(), fb = ctx.createGain();
+      lp.type = 'lowpass'; lp.Q.value = 0.5;
+      m.inp.connect(d).connect(lp); lp.connect(fb).connect(dl).connect(lp);
+      m.inp.connect(m.wet); lp.connect(m.wet); m.n = { d, dl, lp, fb };
+    },
+    loopSec(m) { return Math.max(0, this.sec(m.p) - 128 / m.ctx.sampleRate); },
+    apply(m, t) { m.n.d.delayTime.setTargetAtTime(this.sec(m.p), t, 0.05); m.n.dl.delayTime.setTargetAtTime(this.loopSec(m), t, 0.05); m.n.fb.gain.setTargetAtTime(this.FB(m.p), t, 0.02); m.n.lp.frequency.setTargetAtTime(this.toneHz(m.p), t, 0.02); },
+    sub: function (p) { return ms(this.sec(p)) + ' · ' + pct(p.fb); },
+    say: function (p) { const n = Math.max(1, Math.round(Math.log(0.05) / Math.log(Math.max(0.01, this.FB(p))))); return `a repeat every ${ms(this.sec(p))}, about ${n} you can hear before it fades`; },
+    legend: 'the hit and its repeats', key: 'drag the first and last echo'
+  },
+  ring: {
+    name: 'Ring', desc: 'times a tone, metallic',
+    p: { freq: 0.45, depth: 0.7 },
+    rail: { key: 'depth', label: 'depth', hint: 'how much of the sound is multiplied' },
+    f: p => logMap(p.freq, 20, 4000),
+    build(ctx, m) {
+      // out = in x (1 - depth + depth x carrier): depth 0 is the input untouched, depth 1 a pure ring.
+      const osc = ctx.createOscillator(), dg = ctx.createGain(), vca = ctx.createGain();
+      osc.connect(dg).connect(vca.gain); m.inp.connect(vca).connect(m.wet); osc.start(); m.n = { osc, dg, vca };
+    },
+    apply(m, t) { m.n.osc.frequency.setTargetAtTime(this.f(m.p), t, 0.02); m.n.dg.gain.setTargetAtTime(m.p.depth, t, 0.02); m.n.vca.gain.setTargetAtTime(1 - m.p.depth, t, 0.02); },
+    sub: function (p) { return hz(this.f(p)) + ' · ' + pct(p.depth); },
+    say: function (p) { const f = this.f(p); return f < 25 ? 'so slow it is a tremolo' : `every partial splits in two, ${hz(f)} above and below, no longer in tune`; },
+    legend: 'partials: in (faint), sum and difference', key: 'drag the carrier'
+  },
+  crush: {
+    name: 'Crush', desc: 'fewer bits, gritty steps',
+    p: { bits: 0.5, mix: 1 },
+    rail: { key: 'mix', label: 'mix', hint: 'how much of the crushed sound you hear' },
+    B: p => Math.round(2 + p.bits * 10),               // 2..12 bits
+    build(ctx, m) {
+      const sh = ctx.createWaveShaper(), dry = ctx.createGain(), wet = ctx.createGain();
+      m.inp.connect(sh).connect(wet).connect(m.wet); m.inp.connect(dry).connect(m.wet); m.n = { sh, dry, wet };
+    },
+    apply(m, t) {
+      const levels = 2 ** (this.B(m.p) - 1), n = 8193, c = new Float32Array(n);
+      for (let i = 0; i < n; i++) { const x = i / (n - 1) * 2 - 1; c[i] = Math.round(x * levels) / levels; }
+      m.n.sh.curve = c; m.n.wet.gain.setTargetAtTime(m.p.mix, t, 0.02); m.n.dry.gain.setTargetAtTime(1 - m.p.mix, t, 0.02);
+    },
+    sub: function (p) { return this.B(p) + ' bits'; },
+    say: function (p) { const b = this.B(p); return b >= 10 ? 'a faint grain on the quiet parts' : `${2 ** b} steps from bottom to top, the wave turns to stairs`; },
+    legend: 'faint: in   steps: out', key: 'drag up for more bits'
+  },
+  reverb: {
+    name: 'Reverb', desc: 'a room that lets go slowly',
+    p: { decay: 0.45, damp: 0.5, mix: 0.4 },
+    rail: { key: 'mix', label: 'mix', hint: 'how much of the room you hear' },
+    T: p => logMap(p.decay, 0.3, 9),                   // low end, seconds to -60 dB
+    Th: function (p) { return this.T(p) * logMap(p.damp, 0.08, 1); },   // top end
+    build(ctx, m) {
+      const cv = ctx.createConvolver(), wg = ctx.createGain();
+      m.inp.connect(m.wet); m.inp.connect(cv).connect(wg).connect(m.wet); m.n = { cv, wg, key: '' };
+    },
+    apply(m, t) {
+      m.n.wg.gain.setTargetAtTime(m.p.mix * 1.6, t, 0.03);
+      const key = this.T(m.p).toFixed(2) + '/' + this.Th(m.p).toFixed(2);
+      if (key === m.n.key) return; m.n.key = key;
+      clearTimeout(m.n.timer);
+      const go = () => { m.n.cv.buffer = this.ir(m.ctx, this.T(m.p), this.Th(m.p)); };
+      if (m.ctx instanceof OfflineAudioContext) go(); else m.n.timer = setTimeout(go, 90);
+    },
+    // Two noise bands, each with its own exponential decay to -60 dB: lows last T, highs last Th.
+    // A one-pole low-pass splits the noise at about 1.5 kHz. Stereo: independent noise per side.
+    ir(ctx, T, Th) {
+      const sr = ctx.sampleRate, len = Math.ceil(sr * Math.min(10, T * 1.1)), b = ctx.createBuffer(2, len, sr), a = Math.exp(-2 * Math.PI * 1500 / sr);
+      for (let ch = 0; ch < 2; ch++) {
+        const r = rng(91 + ch), d = b.getChannelData(ch); let lo = 0, e = 0;
+        for (let i = 0; i < len; i++) {
+          const x = r() * 2 - 1, t = i / sr; lo = lo * a + x * (1 - a);
+          d[i] = (lo * 3 * Math.exp(-6.91 * t / T) + (x - lo) * Math.exp(-6.91 * t / Th)) * Math.min(1, i / (sr * 0.004));
+          e += d[i] * d[i];
+        }
+        const g = 1 / Math.sqrt(e); for (let i = 0; i < len; i++) d[i] *= g;
+      }
+      return b;
+    },
+    sub: function (p) { return ms(this.T(p)) + ' · ' + pct(p.mix); },
+    say: function (p) { return `the lows ring for ${ms(this.T(p))}, the highs are gone after ${ms(this.Th(p))}`; },
+    legend: 'bold line = the tail is gone', key: 'drag the low and high ends'
+  },
+  tape: {
+    name: 'Tape', desc: 'wow, flutter and wear',
+    p: { wow: 0.4, flutter: 0.35, wear: 0.35 },
+    rail: { key: 'wear', label: 'wear', hint: 'how old and tired the tape is' },
+    // Wow is the slow pitch drift of an uneven reel, flutter the fast shiver of the capstan. Both are a
+    // read head whose delay wobbles: a delay that changes by d'(t) per second plays at speed 1 - d'(t).
+    // So a sine wobble A sin(2 pi f t) gives a peak pitch change of 2 pi f A. Each speed is two sines at
+    // unrelated rates, so the drift never quite repeats. The numbers below are peak speed changes.
+    WOW: [[0.55, 0.75], [0.23, 0.25]], FLUT: [[8.3, 0.7], [13.1, 0.3]],   // [Hz, share]
+    wowPk: p => p.wow * 0.01, flPk: p => p.flutter * 0.0025,       // up to 1 % and 0.25 %
+    amps(p) { return [...this.WOW.map(([f, s]) => [f, s * this.wowPk(p) / (2 * Math.PI * f)]), ...this.FLUT.map(([f, s]) => [f, s * this.flPk(p) / (2 * Math.PI * f)])]; },
+    cents: r => 1200 * Math.log2(1 + r),
+    lpHz: p => 18000 * (2500 / 18000) ** p.wear,
+    BASE: 0.012,
+    build(ctx, m) {
+      const sh = ctx.createWaveShaper(), d = ctx.createDelay(0.05), hand = ctx.createDelay(this.MAXLAG + 0.1), lp = ctx.createBiquadFilter(), drop = ctx.createGain(), hissG = ctx.createGain(), dd = ctx.createGain();
+      lp.type = 'lowpass'; lp.Q.value = -3.0103; d.delayTime.value = this.BASE; hissG.gain.value = 0; dd.gain.value = 0;
+      // The reel: a hand on it makes the read head fall behind. 'lag' is how far, in seconds of tape, the second
+      // delay ('hand') reads back; while it grows at 1 s per second the tape stands still. It is its own long
+      // delay because Chromium's delay gets less exact as its buffer grows (wow on a 10 s buffer was 2 Hz off at
+      // 1 kHz, measured), and wow and flutter need the short one. A tape head's output is proportional to speed,
+      // so 'head' turns the sound down as the tape slows (and stops a held tape from sounding as DC).
+      const head = ctx.createGain(), lag = ctx.createConstantSource(); lag.offset.value = 0; hand.delayTime.value = 0;
+      m.inp.connect(sh).connect(d).connect(hand).connect(lp).connect(drop).connect(head).connect(m.wet);
+      const t0 = ctx instanceof OfflineAudioContext ? 0 : ctx.currentTime, mods = [];
+      lag.connect(hand.delayTime); lag.start(t0);
+      for (const [f] of this.amps(m.p)) { const o = ctx.createOscillator(), gn = ctx.createGain(); o.frequency.value = f; gn.gain.value = 0; o.connect(gn).connect(d.delayTime); o.start(t0); mods.push(gn); }
+      // Hiss and dropouts come from seeded buffers, so a worn tape sounds the same on every load.
+      const sr = ctx.sampleRate, r = rng(7), nb = ctx.createBuffer(1, sr * 2, sr), nd = nb.getChannelData(0);
+      for (let i = 0; i < nd.length; i++) nd[i] = r() * 2 - 1;
+      const ns = ctx.createBufferSource(); ns.buffer = nb; ns.loop = true; ns.connect(hissG).connect(lp); ns.start(t0);
+      const len = sr * 6, db = ctx.createBuffer(1, len, sr), dv = db.getChannelData(0), r2 = rng(19), dips = [];
+      for (let t = 0.3; t < 5.7; t += 0.4 + r2() * 1.4) { const w = 0.03 + r2() * 0.12, depth = 0.3 + r2() * 0.6; dips.push([t, w, depth]);
+        for (let i = 0; i < w * sr; i++) dv[Math.round(t * sr) + i] -= depth * Math.sin(Math.PI * i / (w * sr)) ** 2; }
+      const ds = ctx.createBufferSource(); ds.buffer = db; ds.loop = true; ds.connect(dd).connect(drop.gain); ds.start(t0);
+      m.n = { sh, d, lp, drop, hissG, dd, mods, t0, dips, key: '', head, lag };
+      m.reel = { held: false, v: 0, rs: 1, lag: 0, still: 0, hist: [] };
+    },
+    apply(m, t) {
+      this.amps(m.p).forEach(([, a], i) => m.n.mods[i].gain.setTargetAtTime(a, t, 0.05));
+      m.n.lp.frequency.setTargetAtTime(this.lpHz(m.p), t, 0.03);
+      m.n.hissG.gain.setTargetAtTime(0.012 * m.p.wear ** 1.5, t, 0.03); m.n.dd.gain.setTargetAtTime(m.p.wear, t, 0.03);
+      // Saturation: a blend of straight and tanh(1.6x)/1.6. Both have slope 1 at zero, so quiet sounds keep their
+      // level and only peaks are squashed (full scale comes out at 0.66 at full wear). Wear 0 is a straight line.
+      const key = m.p.wear.toFixed(2); if (key === m.n.key) return; m.n.key = key;
+      const n = 2049, c = new Float32Array(n), s = m.p.wear * 0.8;
+      for (let i = 0; i < n; i++) { const x = i / (n - 1) * 2 - 1; c[i] = (1 - s) * x + s * Math.tanh(1.6 * x) / 1.6; }
+      m.n.sh.curve = c;
+    },
+    // Speed change at audio time t, as a fraction (0.01 = 1 % fast): -d'(t), from the same sines the delay uses.
+    speed(m, t) { const u = t - m.n.t0; return -this.amps(m.p).reduce((a, [f, A]) => a + 2 * Math.PI * f * A * Math.cos(2 * Math.PI * f * u), 0); },
+    // How far the tape has moved by audio time t, in seconds of tape: t - d(t).
+    moved(m, t) { const u = t - m.n.t0; return u - this.amps(m.p).reduce((a, [f, A]) => a + A * Math.sin(2 * Math.PI * f * u), 0); },
+    // The reel in the hand. Each frame: rs is the speed the hand allows (1 = no hand). Held still, the tape
+    // spins down over about half a second; spun by the hand, it follows the hand (backwards too); let go, it
+    // spins back up. lag grows by (1 - rs) per second. It can't go below 0 (the head can't read ahead of the
+    // tape that has arrived), and once the tape runs at speed again the head jumps back to now under a 50 ms dip.
+    MAXLAG: 10, K: 1.6,
+    reelR: () => Math.min((H - PAD.t - PAD.b) * 0.36, (fx(1) - fx(0)) * 0.11), reelX: () => [fx(0.3), fx(0.7)],   // K: reel turn in radians per second of tape
+    tick(m, now, dt) {
+      const r = m.reel, n = m.n; if (!r || !n.head) return;
+      const target = r.held ? r.v : 1, tau = r.held ? (Math.abs(r.v) > 0.02 ? 0.04 : 0.22) : 0.1;
+      r.rs += (target - r.rs) * (1 - Math.exp(-dt / tau)); if (r.held) r.v *= Math.exp(-dt / 0.06);
+      r.lag = clamp(r.lag + (1 - r.rs) * dt, 0, Math.min(this.MAXLAG, now - n.t0));
+      if ((r.lag === 0 && r.rs > 1) || (!r.held && Math.abs(r.rs - 1) < 1e-4)) r.rs = 1;
+      r.hist.push([now, r.rs]); while (r.hist.length && r.hist[0][0] < now - 3.5) r.hist.shift();
+      r.still = !r.held && Math.abs(r.rs - 1) < 0.01 ? r.still + dt : 0;
+      if (r.still > 0 && r.lag < 0.002) r.lag = 0;   // a crumb left from the spin-up: let the 20 ms glide take it
+      if (r.still > 0.4 && r.lag > 0.001 && !(r.jump > now)) {
+        // Catch up: dip, jump the head back to now, come back up. A jump in a delay's read point is a click,
+        // so it happens while the sound is down.
+        const g = n.head.gain; g.cancelScheduledValues(now); g.setValueAtTime(1, now); g.linearRampToValueAtTime(0, now + 0.02);
+        n.lag.offset.cancelScheduledValues(now); n.lag.offset.setValueAtTime(r.lag, now + 0.02); n.lag.offset.setValueAtTime(0, now + 0.021);
+        g.setValueAtTime(0, now + 0.025); g.linearRampToValueAtTime(1, now + 0.06); r.jump = now + 0.07; r.lag = 0; return;
+      }
+      if (r.jump > now) return;
+      n.lag.offset.cancelScheduledValues(now); n.lag.offset.setTargetAtTime(r.lag, now, 0.02);
+      n.head.gain.cancelScheduledValues(now); n.head.gain.setTargetAtTime(Math.min(1, Math.abs(r.rs)), now, 0.02);
+    },
+    // The hand's speed at time t, from the frames kept, straight lines between frames (1 when nothing holds it).
+    rsAt(m, t) { const h = m.reel?.hist; if (!h || !h.length || t < h[0][0]) return 1; let lo = 0, hi = h.length - 1;
+      while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (h[mid][0] <= t) lo = mid; else hi = mid - 1; }
+      const [ta, a] = h[lo], [tb, b] = h[Math.min(lo + 1, h.length - 1)]; return tb > ta ? a + (b - a) * (t - ta) / (tb - ta) : a; },
+    sub: function (p) { return '±' + this.cents(this.wowPk(p) + this.flPk(p)).toFixed(0) + ' ct · ' + pct(p.wear); },
+    say: function (p) { const w = this.cents(this.wowPk(p)), f = this.cents(this.flPk(p));
+      return `the pitch drifts ±${w.toFixed(1)} cents slowly and shivers ±${f.toFixed(1)} cents fast, highs gone above ${hz(this.lpHz(p))}`; },
+    legend: 'line: pitch, last 3 s · gaps: dropouts', key: 'drag wow and flutter · hold or spin a reel'
+  },
+  split: {
+    name: 'Split', desc: 'highs and lows, a chain each',
+    p: { freq: 0.45, lo: 0.75, hi: 0.75 },
+    rail: { key: 'freq', label: 'cross', hint: 'where low ends and high begins' },
+    f: p => logMap(p.freq, 80, 8000),
+    G: v => (v / 0.75) ** 2,                            // 0.75 is unity, 1 is +5 dB
+    // A Linkwitz-Riley crossover: two Butterworth low-passes in a row for the lows, two high-passes for
+    // the highs. Each band is -6 dB at the cross and the two add back up to flat, so with empty lanes the
+    // split only shifts phase. Web Audio's Q is in dB here: Butterworth's 0.7071 is -3.01 dB.
+    build(ctx, m) {
+      const mk = t => { const b = ctx.createBiquadFilter(); b.type = t; b.Q.value = 20 * Math.log10(Math.SQRT1_2); return b; };
+      const l1 = mk('lowpass'), l2 = mk('lowpass'), h1 = mk('highpass'), h2 = mk('highpass'), loG = ctx.createGain(), hiG = ctx.createGain();
+      m.inp.connect(l1).connect(l2); m.inp.connect(h1).connect(h2); loG.connect(m.wet); hiG.connect(m.wet);
+      m.n = { l1, l2, h1, h2, lo: l2, hi: h2, loG, hiG }; m.lanes = { hi: [], lo: [] };
+    },
+    apply(m, t) {
+      const f = this.f(m.p); for (const b of [m.n.l1, m.n.l2, m.n.h1, m.n.h2]) b.frequency.setTargetAtTime(f, t, 0.02);
+      m.n.loG.gain.setTargetAtTime(this.G(m.p.lo), t, 0.02); m.n.hiG.gain.setTargetAtTime(this.G(m.p.hi), t, 0.02);
+    },
+    sub: function (p) { return hz(this.f(p)) + ' cross'; },
+    say: function (p, m) { const names = l => l && l.length ? l.map(x => TYPES[x.type].name.toLowerCase()).join(', ') : 'nothing'; return `below ${hz(this.f(p))} goes through ${names(m && m.lanes.lo)}, above through ${names(m && m.lanes.hi)}`; },
+    legend: 'faint: in   lines: the two bands', key: 'drag the cross and the levels'
+  },
+  half: {
+    name: 'Half', desc: 'half speed, an octave down',
+    p: { size: 0.75, mix: 1 },
+    rail: { key: 'mix', label: 'mix', hint: 'how much of the slowed sound you hear' },
+    P: p => logMap(p.size, 0.08, 1.3),                 // one output piece, s; it plays the first half of its own span
+    build(ctx, m) {
+      const dA = ctx.createDelay(1), dB = ctx.createDelay(1), gA = ctx.createGain(), gB = ctx.createGain(), wet = ctx.createGain(), dry = ctx.createGain();
+      dA.delayTime.value = 0; dB.delayTime.value = 0; gA.gain.value = 0; gB.gain.value = 0; dry.gain.value = 0;
+      m.inp.connect(dA).connect(gA).connect(wet); m.inp.connect(dB).connect(gB).connect(wet); wet.connect(m.wet); m.inp.connect(dry).connect(m.wet);
+      m.n = { dA, dB, gA, gB, wet, dry, key: '', srcs: [], t0: 0 };
+    },
+    apply(m, t) {
+      m.n.wet.gain.setTargetAtTime(m.p.mix, t, 0.02); m.n.dry.gain.setTargetAtTime(1 - m.p.mix, t, 0.02);
+      const P = this.P(m.p), key = P.toFixed(3); if (key === m.n.key) return; m.n.key = key;
+      clearTimeout(m.n.timer);
+      if (m.ctx instanceof OfflineAudioContext) this.restart(m, P); else m.n.timer = setTimeout(() => this.restart(m, P), 90);
+    },
+    // Two read heads, half a piece apart. Each one's delay grows from 0 to P/2 over P seconds, so it reads
+    // the input at half speed (an octave down), then jumps back. A sin^2 fade on each hides the jump, and
+    // the two fades always add up to one. Looping buffers drive the delay times and fades directly, so the
+    // timing is sample exact and needs no timer.
+    restart(m, P) {
+      const ctx = m.ctx, sr = ctx.sampleRate, n = Math.max(2, Math.round(P * sr));
+      const ramp = ctx.createBuffer(1, n, sr), win = ctx.createBuffer(1, n, sr), r = ramp.getChannelData(0), w = win.getChannelData(0);
+      for (let i = 0; i < n; i++) { r[i] = 0.5 * i / sr; w[i] = Math.sin(Math.PI * i / n) ** 2; }
+      const t0 = ctx instanceof OfflineAudioContext ? 0 : ctx.currentTime + 0.02;
+      for (const s of m.n.srcs) { try { s.stop(t0); } catch {} }
+      m.n.srcs = []; m.n.t0 = t0; m.n.P = P;
+      for (const [d, gn, off] of [[m.n.dA, m.n.gA, 0], [m.n.dB, m.n.gB, P / 2]])
+        for (const [buf, param] of [[ramp, d.delayTime], [win, gn.gain]]) { const s = ctx.createBufferSource(); s.buffer = buf; s.loop = true; s.connect(param); s.start(t0, off); m.n.srcs.push(s); }
+    },
+    sub: function (p) { return ms(this.P(p)) + ' pieces'; },
+    say: function (p) { const P = this.P(p); return `each ${ms(P / 2)} slice is stretched over ${ms(P)}, an octave down, and the next ${ms(P / 2)} is skipped`; },
+    legend: 'top: in   bottom: out, twice as long', key: 'drag the piece size'
+  },
+  pump: {
+    name: 'Pump', desc: 'ducks on every beat',
+    p: { depth: 0.7, rel: 0.45 },
+    rail: { key: 'depth', label: 'depth', hint: 'how far the volume drops on the beat' },
+    k: p => logMap(p.rel, 0.35, 5),                    // curve: gain = 1 - depth x (1 - phase)^k, higher k = quicker back
+    build(ctx, m) {
+      const vca = ctx.createGain(), dg = ctx.createGain(); vca.gain.value = 1;
+      dg.connect(vca.gain); m.inp.connect(vca).connect(m.wet); m.n = { vca, dg, src: null, key: '' };
+    },
+    apply(m, t) {
+      m.n.dg.gain.setTargetAtTime(-m.p.depth, t, 0.02);
+      const key = this.k(m.p).toFixed(2); if (key === m.n.key) return; m.n.key = key;
+      clearTimeout(m.n.timer);
+      if (m.ctx instanceof OfflineAudioContext) this.restart(m); else m.n.timer = setTimeout(() => this.restart(m), 60);
+    },
+    // One beat of the duck shape, looped, locked to the loop's beat clock.
+    restart(m) {
+      const ctx = m.ctx, sr = ctx.sampleRate, n = Math.round(BEAT * sr), k = this.k(m.p), b = ctx.createBuffer(1, n, sr), d = b.getChannelData(0);
+      for (let i = 0; i < n; i++) d[i] = (1 - i / n) ** k;
+      const off = ctx instanceof OfflineAudioContext, t0 = off ? 0 : ctx.currentTime + 0.02, ph = off ? 0 : (((t0 - beatZero) % BEAT) + BEAT) % BEAT;
+      if (m.n.src) { try { m.n.src.stop(t0); } catch {} }
+      const s = ctx.createBufferSource(); s.buffer = b; s.loop = true; s.connect(m.n.dg); s.start(t0, ph); m.n.src = s;
+    },
+    sub: p => '-' + Math.round(p.depth * 100) + ' %',
+    back: function (p) { return BEAT * (1 - (0.1 / Math.max(0.1, p.depth)) ** (1 / this.k(p))); },   // time to within 10 % of full
+    say: function (p) { return p.depth < 0.05 ? 'barely moving' : `drops ${Math.round(p.depth * 100)} % on every beat and is back in ${ms(this.back(p))}`; },
+    legend: 'one bar of volume', key: 'drag the dip and the swell'
+  }
+};
+
+function makeModule(ctx, type, p) {
+  const T = TYPES[type], m = { id: Math.random().toString(36).slice(2, 8), type, ctx, p: { ...T.p, ...(p || {}) }, on: true };
+  m.inp = ctx.createGain(); m.out = ctx.createGain(); m.dry = ctx.createGain(); m.wet = ctx.createGain();
+  m.dry.gain.value = 0; m.wet.gain.value = 1;
+  m.inp.connect(m.dry).connect(m.out); m.wet.connect(m.out);
+  m.wetBus = m.wet; T.build(ctx, m); m.out2 = m.out;
+  // Taps for the pictures: what goes in, what comes out.
+  m.preTap = ctx.createAnalyser(); m.preTap.fftSize = 4096; m.preTap.smoothingTimeConstant = 0.6;
+  m.tap = ctx.createAnalyser(); m.tap.fftSize = 4096; m.tap.smoothingTimeConstant = 0.6;
+  m.inp.connect(m.preTap); m.out.connect(m.tap);
+  T.apply(m, ctx.currentTime);
+  return m;
+}
+function setOn(m, on, now) {
+  m.on = on; const t = now ?? m.ctx.currentTime;
+  for (const [g, v] of [[m.dry, on ? 0 : 1], [m.wet, on ? 1 : 0]]) { g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(g.gain.value, t); g.gain.linearRampToValueAtTime(v, t + 0.03); }
+}
+// Wire source -> modules in order -> dest. Used live and offline.
+function wire(src, mods, dest) {
+  src.disconnect(); let at = src;
+  for (const m of mods) {
+    m.out.disconnect(); at.connect(m.inp); at = m.out; m.out.connect(m.tap);
+    if (m.type === 'split') { wire(m.n.lo, m.lanes.lo, m.n.loG); wire(m.n.hi, m.lanes.hi, m.n.hiG); }
+  }
+  at.connect(dest);
+}
+// The chain is a list; a split card holds two more lists (its lanes). These walk all of it.
+const lanesOf = m => m.type === 'split' && m.lanes ? [m.lanes.hi, m.lanes.lo] : [];
+function allMods(list = chain, out = []) { for (const m of list) { out.push(m); for (const l of lanesOf(m)) allMods(l, out); } return out; }
+function listOf(m, list = chain) { if (list.includes(m)) return list; for (const x of list) for (const l of lanesOf(x)) { const r = listOf(m, l); if (r) return r; } return null; }
+const ser = list => list.map(m => ({ type: m.type, p: m.p, on: m.on, ...(m.type === 'split' ? { lanes: { hi: ser(m.lanes.hi), lo: ser(m.lanes.lo) } } : {}) }));
+
+/* ================= The built-in loop =================
+   Made in the page, no samples: 92 BPM, one bar of kick, snare, hats, a two-chord pad and a bass. */
+const BPM = 92, BEAT = 60 / BPM;
+function scheduleBar(ctx, out, t0, noise) {
+  const kick = t => { const o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.setValueAtTime(140, t); o.frequency.exponentialRampToValueAtTime(42, t + 0.12);
+    g.gain.setValueAtTime(0.9, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.45); o.connect(g).connect(out); o.start(t); o.stop(t + 0.5); };
+  const hit = (t, f, q, a, len) => { const s = ctx.createBufferSource(), bp = ctx.createBiquadFilter(), g = ctx.createGain(); s.buffer = noise;
+    bp.type = 'bandpass'; bp.frequency.value = f; bp.Q.value = q; g.gain.setValueAtTime(a, t); g.gain.exponentialRampToValueAtTime(0.001, t + len);
+    s.connect(bp).connect(g).connect(out); s.start(t, Math.random() * 0.5); s.stop(t + len + 0.02); };
+  const tone = (t, f, len, a, type = 'sawtooth', cut = 1400) => { const g = ctx.createGain(), lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = cut; lp.Q.value = 0.7;
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(a, t + 0.04); g.gain.setTargetAtTime(0, t + len - 0.1, 0.08); lp.connect(g).connect(out);
+    for (const det of [-7, 7]) { const o = ctx.createOscillator(); o.type = type; o.frequency.value = f; o.detune.value = det; o.connect(lp); o.start(t); o.stop(t + len + 0.6); } };
+  for (const b of [0, 2.5]) kick(t0 + b * BEAT);
+  for (const b of [1, 3]) hit(t0 + b * BEAT, 1800, 0.8, 0.5, 0.18);
+  for (let i = 0; i < 8; i++) hit(t0 + i * BEAT / 2, 8000, 1.2, i % 2 ? 0.08 : 0.15, 0.05);
+  const chords = [[220, 261.63, 329.63, 392], [174.61, 220, 261.63, 329.63]];
+  chords.forEach((c, k) => c.forEach(f => tone(t0 + k * 2 * BEAT, f, 2 * BEAT, 0.05, 'sawtooth', 1600)));
+  [[0, 55], [1.5, 55], [2, 43.65], [3.5, 49]].forEach(([b, f]) => tone(t0 + b * BEAT, f, 0.45, 0.22, 'triangle', 500));
+}
+
+/* ================= Live state ================= */
+const store = (() => { try { return JSON.parse(localStorage.getItem('node-chain') || '{}'); } catch { return {}; } })();
+const st = { pal: ['graphite', 'slate', 'pine', 'bone'].includes(store.pal) ? store.pal : 'graphite' };
+const save = () => { try { localStorage.setItem('node-chain', JSON.stringify({ v: 2, pal: st.pal, chain: ser(chain) })); } catch {} };
+
+let ctx = null, srcBus, chainIn, chainOut, master, mtap, playing = false, timer = 0, nextBar = 0, noise, fileBuf = null, fileNode = null, source = 'loop';
+let chain = [], sel = null;
+const DEFAULT = [{ type: 'split', lanes: { hi: [{ type: 'echo' }], lo: [{ type: 'half' }] } }, { type: 'pump' }, { type: 'reverb' }];
+// Saved chains from before the split (no v: 2) are dropped for the new default, so the split shows.
+const savedChain = () => store.v === 2 && Array.isArray(store.chain) && store.chain.length ? store.chain : DEFAULT;
+
+function ensureAudio() {
+  if (ctx) return;
+  ctx = new AudioContext({ latencyHint: 'interactive' });
+  srcBus = ctx.createGain(); chainIn = ctx.createGain(); chainOut = ctx.createGain(); master = ctx.createGain(); master.gain.value = 0.8;
+  const lim = ctx.createDynamicsCompressor(); lim.threshold.value = -6; lim.ratio.value = 12; lim.attack.value = 0.003; lim.release.value = 0.15;
+  mtap = ctx.createAnalyser(); mtap.fftSize = 2048;
+  srcBus.connect(chainIn); chainOut.connect(master).connect(lim).connect(mtap); lim.connect(ctx.destination);
+  noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate); { const r = rng(5), d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = r() * 2 - 1; }
+  const build = (list, inLane) => list.filter(c => TYPES[c.type] && !(inLane && c.type === 'split')).map(c => {
+    const m = makeModule(ctx, c.type, c.p); if (c.on === false) setOn(m, false);
+    if (c.type === 'split') m.lanes = { hi: build(c.lanes?.hi || [], true), lo: build(c.lanes?.lo || [], true) };
+    return m; });
+  chain = build(savedChain(), false);
+  wire(chainIn, chain, chainOut);
+  sel = chain[0] || null;
+  render(); openPanel();
+}
+// Rewire behind a 15 ms dip so a reorder never clicks.
+function rewire() {
+  const t = ctx.currentTime;
+  chainOut.gain.cancelScheduledValues(t); chainOut.gain.setValueAtTime(chainOut.gain.value, t); chainOut.gain.linearRampToValueAtTime(0, t + 0.015);
+  setTimeout(() => { wire(chainIn, chain, chainOut); const u = ctx.currentTime; chainOut.gain.setValueAtTime(0, u); chainOut.gain.linearRampToValueAtTime(1, u + 0.03); }, 25);
+  save();
+}
+function tick() {
+  while (nextBar < ctx.currentTime + 0.3) { if (source === 'loop') scheduleBar(ctx, srcBus, nextBar, noise); nextBar += 4 * BEAT; }
+}
+function startFile() { stopFile(); if (!fileBuf) return; fileNode = ctx.createBufferSource(); fileNode.buffer = fileBuf; fileNode.loop = true; fileNode.connect(srcBus); fileNode.start(); }
+function stopFile() { if (fileNode) { try { fileNode.stop(); } catch {} fileNode.disconnect(); fileNode = null; } }
+async function play(on) {
+  ensureAudio(); playing = on;
+  if (on) { await ctx.resume(); nextBar = ctx.currentTime + 0.05; beatZero = nextBar; for (const m of allMods()) if (m.type === 'pump') TYPES.pump.restart(m); tick(); timer = setInterval(tick, 50); if (source === 'file') startFile(); }
+  else { clearInterval(timer); stopFile(); srcBus.gain.setTargetAtTime(0, ctx.currentTime, 0.02); setTimeout(() => { srcBus.disconnect(); srcBus = ctx.createGain(); srcBus.connect(chainIn); }, 120); }
+  $('#ico-play').toggleAttribute('hidden', on); $('#ico-pause').toggleAttribute('hidden', !on);   // svg has no .hidden property
+  $('#play').setAttribute('aria-label', on ? 'Pause' : 'Play');
+}
+
+/* ================= The patch view ================= */
+const $ = s => document.querySelector(s);
+const row = $('#row'), cables = $('#cables');
+const X = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>';
+function cardEl(m) {
+  const T = TYPES[m.type], el = document.createElement('div');
+  el.className = 'card'; el.dataset.id = m.id; el.tabIndex = 0; el.setAttribute('role', 'button'); el.setAttribute('aria-label', T.name);
+  el.innerHTML = `<span class="port l"></span><span class="port r"></span><div class="name">${T.name}</div><div class="sub"></div>
+    <button class="x" aria-label="Remove">${X}</button><button class="led" aria-label="On or off"><i></i></button><canvas></canvas>`;
+  el.querySelector('.led').addEventListener('click', e => { e.stopPropagation(); if (!ctx) { ensureAudio(); return; } setOn(m, !m.on); render(); save(); });
+  el.querySelector('.x').addEventListener('click', e => { e.stopPropagation(); if (!ctx) { ensureAudio(); return; } remove(m); });
+  el.addEventListener('pointerdown', e => startDrag(e, m, el));
+  el.addEventListener('keydown', e => { if (e.key === 'Enter') { sel = m; render(); openPanel(); } });
+  m.el = el; m.mini = el.querySelector('canvas');
+  return el;
+}
+// A split card sits in a block with its two lanes (each a row with its own +) and the dot where they meet.
+const nodeOf = m => m.block || m.el;
+let menuFor = null;
+function blockEl(m) {
+  const b = document.createElement('div'); b.className = 'splitblock';
+  b.innerHTML = '<div class="lanes"><div class="lane" data-name="high"></div><div class="lane" data-name="low"></div></div><span class="merge"></span>';
+  b.prepend(m.el); m.block = b; m.merge = b.querySelector('.merge');
+  const [hi, lo] = b.querySelectorAll('.lane'); m.laneEls = { hi, lo }; m.laneAdd = {};
+  for (const k of ['hi', 'lo']) {
+    const a = document.createElement('button'); a.className = 'add sm'; a.innerHTML = PLUS; a.setAttribute('popovertarget', 'menu');
+    a.setAttribute('aria-label', k === 'hi' ? 'Add to the high lane' : 'Add to the low lane');
+    a.addEventListener('click', () => { menuFor = { list: m.lanes[k], btn: a, cap: k === 'hi' ? 'add to the high lane' : 'add to the low lane' }; });
+    m.laneEls[k].append(a); m.laneAdd[k] = a;
+  }
+}
+function placeRow(box, list, addBtn) {
+  for (const m of list) { if (!m.el) cardEl(m); if (m.type === 'split' && !m.block) blockEl(m); }
+  const keep = new Set(list.map(nodeOf));
+  [...box.children].forEach(el => { if ((el.classList.contains('card') || el.classList.contains('splitblock')) && !keep.has(el)) el.remove(); });
+  for (let i = list.length - 1, next = addBtn; i >= 0; next = nodeOf(list[i]), i--) { const el = nodeOf(list[i]); if (el.nextSibling !== next || el.parentNode !== box) box.insertBefore(el, next); }
+  for (const m of list) if (m.type === 'split') for (const k of ['hi', 'lo']) placeRow(m.laneEls[k], m.lanes[k], m.laneAdd[k]);
+}
+function render() {
+  placeRow(row, chain, $('#add'));
+  for (const m of allMods()) { m.el.classList.toggle('sel', m === sel); m.el.classList.toggle('off', !m.on); m.el.querySelector('.sub').textContent = TYPES[m.type].sub(m.p); }
+}
+function kill(m) {
+  try { m.out.disconnect(); m.n.osc?.stop(); m.n.src?.stop(); (m.n.srcs || []).forEach(s => s.stop()); } catch {}
+  for (const l of lanesOf(m)) l.forEach(kill);
+}
+function remove(m) {
+  const list = listOf(m); if (!list) return; const i = list.indexOf(m);
+  list.splice(i, 1); nodeOf(m).remove(); rewire();
+  setTimeout(() => kill(m), 60);
+  if (sel === m || (m.type === 'split' && allMods(lanesOf(m).flat()).includes(sel))) sel = list[Math.min(i, list.length - 1)] || chain[0] || null;
+  render(); openPanel();
+}
+function addType(type, list = chain) {
+  if (!ctx) { ensureAudio(); return; }
+  const m = makeModule(ctx, type); list.push(m); sel = m; render(); rewire(); openPanel();
+}
+// One menu for every +. Split only goes in the main row, once (no split inside a split).
+$('#add').addEventListener('click', () => { menuFor = { list: chain, btn: $('#add'), cap: 'add after the last card' }; });
+$('#menuList').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; $('#menu').hidePopover(); addType(b.dataset.t, menuFor ? menuFor.list : chain); });
+$('#menu').addEventListener('toggle', e => {
+  if (e.newState !== 'open') return;
+  if (!ctx) { $('#menu').hidePopover(); ensureAudio(); return; }
+  const f = menuFor || { list: chain, btn: $('#add'), cap: 'add after the last card' };
+  const ok = k => k !== 'split' || (f.list === chain && !chain.some(m => m.type === 'split'));
+  $('#menuCap').textContent = f.cap;
+  $('#menuList').innerHTML = Object.entries(TYPES).filter(([k]) => ok(k)).map(([k, T]) => `<li><button data-t="${k}">${T.name}<span>${T.desc}</span></button></li>`).join('');
+  const r = f.btn.getBoundingClientRect(), w = $('#menu').offsetWidth;
+  $('#menu').style.left = clamp(r.left + r.width / 2 - w / 2, 16, innerWidth - w - 16) + 'px'; $('#menu').style.top = (r.bottom + 12) + 'px'; });
+
+// Drag to reorder. The card follows the pointer; when it passes a neighbour, the two swap
+// places in the list (the others slide over, FLIP-animated). A card in a split's lane can also be dragged
+// up or down into the other lane. Audio rewires once, on drop.
+let drag = null;
+const splitOf = m => allMods().find(s => s.type === 'split' && (s.lanes.hi.includes(m) || s.lanes.lo.includes(m)));
+function startDrag(e, m, el) {
+  if (e.button !== 0 || e.target.closest('button')) return;
+  e.preventDefault();
+  if (!ctx) { ensureAudio(); return; }
+  const list = listOf(m); if (!list) return; const box = nodeOf(m), r = box.getBoundingClientRect();
+  drag = { m, el: box, list, x0: e.clientX, y0: e.clientY, moved: false, crossed: false, base: r.left, baseTop: r.top, tx: 0, ty: 0, order: list.map(c => c.id).join() };
+  el.setPointerCapture(e.pointerId);
+}
+addEventListener('pointermove', e => {
+  if (!drag) return;
+  const dx = e.clientX - drag.x0, dy = e.clientY - drag.y0;
+  if (!drag.moved && Math.hypot(dx, dy) < 5) return;
+  drag.moved = true; drag.el.classList.add('drag');
+  // A swap happens when the card's leading edge passes the neighbour's centre. Edges, not centres, so a
+  // wide split block moves as easily as a card.
+  const left = drag.base + dx, right = left + drag.el.offsetWidth, cx = (left + right) / 2;
+  let L = drag.list; const i = L.indexOf(drag.m);
+  for (const [j, dir] of [[i - 1, -1], [i + 1, 1]]) {
+    const o = L[j]; if (!o) continue;
+    const r = nodeOf(o).getBoundingClientRect(), oc = r.left + r.width / 2;
+    if ((dir < 0 && left < oc) || (dir > 0 && right > oc)) {
+      const before = new Map(L.map(c => [c, nodeOf(c).getBoundingClientRect().left]));
+      L.splice(i, 1); L.splice(j, 0, drag.m); render();
+      for (const c of L) if (c !== drag.m) { const d = before.get(c) - nodeOf(c).getBoundingClientRect().left;
+        if (d) nodeOf(c).animate([{ translate: d + 'px 0' }, { translate: '0 0' }], { duration: 180, easing: 'cubic-bezier(.2,.7,.2,1)' }); }
+      break;
+    }
+  }
+  // Into the other lane: when the pointer is over it, the card moves there, slotted in by its x.
+  const sp = splitOf(drag.m);
+  if (sp) for (const k of ['hi', 'lo']) { const T = sp.lanes[k]; if (T === drag.list) continue;
+    const r = sp.laneEls[k].getBoundingClientRect(); if (e.clientY < r.top || e.clientY > r.bottom) continue;
+    drag.list.splice(drag.list.indexOf(drag.m), 1);
+    const at = T.filter(c => { const q = nodeOf(c).getBoundingClientRect(); return q.left + q.width / 2 < cx; }).length;
+    T.splice(at, 0, drag.m); drag.list = T; drag.crossed = true; render(); }
+  // Follow the pointer from wherever the card's slot now is (lane cards move freely; main-row cards only sideways).
+  const r = drag.el.getBoundingClientRect(), slotL = r.left - drag.tx, slotT = r.top - drag.ty;
+  drag.tx = drag.base + dx - slotL; drag.ty = sp ? drag.baseTop + dy - slotT : -6;
+  drag.el.style.translate = `${drag.tx}px ${drag.ty}px`;
+});
+const endDrag = () => {
+  if (!drag) return; const drag0 = drag, { m, el, moved, order } = drag; drag = null;
+  el.classList.remove('drag');
+  if (moved) { const from = el.style.translate; el.style.translate = ''; el.animate([{ translate: from }, { translate: '0 0' }], { duration: 160, easing: 'ease-out' });
+    if (drag0.crossed || drag0.list.map(c => c.id).join() !== order) { rewire(); saveSoon(); } }
+  else { sel = m; render(); openPanel(); }
+};
+addEventListener('pointerup', endDrag); addEventListener('pointercancel', endDrag);
+
+// Cables: a gentle S-curve from each port to the next, with dots that travel at a speed set by the level there.
+function cablePath(a, b) { const mx = (a.x + b.x) / 2; return `M${a.x},${a.y} C${mx},${a.y} ${mx},${b.y} ${b.x},${b.y}`; }
+let flow = 0;
+function drawCables(level) {
+  const base = row.getBoundingClientRect(), pt = (el, side) => { const r = el.getBoundingClientRect(); return { x: (side ? r.right : r.left) - base.left, y: r.top + r.height / 2 - base.top }; };
+  let html = '';
+  flow -= 0.4 + level * 6;
+  const edge = (a, b, lv) => { const d = cablePath(a, b); html += `<path d="${d}"/><path class="flow" d="${d}" style="stroke-dashoffset:${flow};opacity:${(0.15 + lv * 0.85).toFixed(2)}"/>`; };
+  // Walk a row: each card's right port to the next card's left. A split fans out to both lanes and back in at its dot.
+  const walk = (list, p, lv) => {
+    for (const m of list) {
+      edge(p, pt(m.el, 0), lv); p = pt(m.el, 1); lv = m.lvl || 0;
+      if (m.type === 'split' && m.merge) {
+        const mg = pt(m.merge, 0);
+        for (const l of lanesOf(m)) { const [q, qv] = walk(l, p, lv); edge(q, mg, qv); }
+        p = pt(m.merge, 1);
+      }
+    }
+    return [p, lv];
+  };
+  const [end, elv] = walk(chain, pt($('#pin'), 1), 1); edge(end, pt($('#pout'), 0), elv);
+  cables.innerHTML = html;
+  cables.setAttribute('width', row.scrollWidth); cables.setAttribute('height', row.scrollHeight);
+}
+
+/* ================= The open card: big live picture ================= */
+const big = $('#big'), g = big.getContext('2d');
+let col = {}, W = 0, H = 0, dpr = 1;
+function readColours() { for (const [k, id] of [['fg', 'p-fg'], ['mu', 'p-mu'], ['bd', 'p-bd'], ['rg', 'p-rg'], ['bg', 'p-bg']]) col[k] = getComputedStyle(document.getElementById(id)).color; }
+const alpha = (c, a) => `color-mix(in oklch, ${c} ${Math.round(a * 100)}%, transparent)`;
+function size() { dpr = Math.min(2, devicePixelRatio || 1); const r = big.getBoundingClientRect(); W = r.width; H = r.height; big.width = W * dpr; big.height = H * dpr; }
+new ResizeObserver(size).observe(big);
+
+function openPanel() {
+  const m = sel;
+  $('#panel').hidden = !m; if (!m) return;
+  const T = TYPES[m.type];
+  $('#ptitle').textContent = T.name; $('#psub').textContent = m.on ? 'in the chain' : 'off'; $('#legend').textContent = T.legend; $('#pkey').textContent = T.key;
+  $('#rlab').textContent = T.rail.label; railSync();
+}
+function railSync() {
+  const m = sel; if (!m) return; const T = TYPES[m.type], v = m.p[T.rail.key];
+  const r = $('#rail'); r.value = v; r.style.setProperty('--p', v * 100 + '%');
+  $('#rhint').innerHTML = `${T.rail.hint}<b>${railValue(m)}</b>`; $('#say').textContent = T.say(m.p, m);
+  m.el && (m.el.querySelector('.sub').textContent = T.sub(m.p));
+}
+function railValue(m) {
+  const T = TYPES[m.type], p = m.p;
+  switch (m.type) {
+    case 'drive': return hz(T.toneHz(p)); case 'filter': return '+' + T.Q(p).toFixed(1) + ' dB'; case 'echo': return hz(T.toneHz(p));
+    case 'ring': return pct(p.depth); case 'split': return hz(T.f(p)); case 'tape': return pct(p.wear); case 'pump': return pct(p.depth); default: return pct(p.mix);
+  }
+}
+function setP(m, k, v) { m.p[k] = clamp(v); TYPES[m.type].apply(m, m.ctx.currentTime); railSync(); saveSoon(); }
+let saveT = 0; const saveSoon = () => { clearTimeout(saveT); saveT = setTimeout(save, 300); };
+$('#rail').addEventListener('input', e => { if (sel) setP(sel, TYPES[sel.type].rail.key, +e.target.value); });
+
+// Handles: each picture says where its dots are and what dragging them does.
+const PAD = { l: 48, r: 28, t: 44, b: 34 };
+const fx = u => PAD.l + u * (W - PAD.l - PAD.r), fy = u => H - PAD.b - u * (H - PAD.t - PAD.b);
+const ux = x => clamp((x - PAD.l) / (W - PAD.l - PAD.r)), uy = y => clamp((H - PAD.b - y) / (H - PAD.t - PAD.b));
+function handles(m) {
+  const T = TYPES[m.type], p = m.p;
+  switch (m.type) {
+    case 'drive': return [{ x: fx(0.5 + 0.5 * 0.6), y: fy(p.drive), set: (x, y) => setP(m, 'drive', uy(y)) }];
+    case 'filter': return [{ x: fx(logInv(T.f(p), 20, 20000)), y: fy(0.25 + p.q * 0.65), set: (x, y) => { setP(m, 'freq', logInv(logMap(ux(x), 20, 20000), 40, 18000)); setP(m, 'q', (uy(y) - 0.25) / 0.65); } }];
+    case 'echo': { const s = T.sec(p), span = 4; const n3 = 3;
+      return [{ x: fx(s / span), y: fy(0.92 * Math.pow(T.FB(p), 1)), set: (x) => setP(m, 'time', logInv(clamp(ux(x) * span, 0.06, 1.2), 0.06, 1.2)) },
+              { x: fx(Math.min(1, s * n3 / span)), y: fy(0.92 * T.FB(p) ** n3), set: (x, y) => setP(m, 'fb', clamp(Math.cbrt(uy(y) / 0.92) / 0.92)) }]; }
+    case 'ring': return [{ x: fx(logInv(T.f(p), 20, 4000)), y: fy(0.2 + p.depth * 0.7), set: (x, y) => { setP(m, 'freq', ux(x)); setP(m, 'depth', (uy(y) - 0.2) / 0.7); } }];
+    case 'crush': return [{ x: fx(0.92), y: fy(p.bits), set: (x, y) => setP(m, 'bits', uy(y)) }];
+    case 'reverb': { const span = 10;
+      return [{ x: fx(Math.min(1, T.T(p) / span)), y: fy(0), set: (x) => setP(m, 'decay', logInv(clamp(ux(x) * span, 0.3, 9), 0.3, 9)) },
+              { x: fx(Math.min(1, T.Th(p) / span)), y: fy(1), set: (x) => setP(m, 'damp', logInv(clamp(ux(x) * span / T.T(p), 0.08, 1), 0.08, 1)) }]; }
+    case 'tape': return [{ x: fx(0.5), y: fy(0.5 + 0.42 * p.wow), set: (x, y) => setP(m, 'wow', (uy(y) - 0.5) / 0.42) },
+                         { x: fx(0.94), y: fy(0.5 - 0.42 * p.flutter), set: (x, y) => setP(m, 'flutter', (0.5 - uy(y)) / 0.42) }];
+    case 'split': { const fc = T.f(p), lx = f => fx(logInv(clamp(f, 20, 20000), 20, 20000));
+      const lvl = k => ({ y: fy(clamp(0.62 + 20 * Math.log10(Math.max(1e-4, T.G(p[k]))) / 60)), set: (x, y) => setP(m, k, 0.75 * 10 ** ((uy(y) - 0.62) * 60 / 40)) });
+      return [{ x: lx(fc), y: fy(0.12), set: (x) => setP(m, 'freq', logInv(clamp(logMap(ux(x), 20, 20000), 80, 8000), 80, 8000)) },
+              { x: lx(fc / 4), ...lvl('lo') }, { x: lx(fc * 4), ...lvl('hi') }]; }
+    case 'half': { const span = HALF_SPAN;
+      return [{ x: fx(T.P(p) / span), y: H - PAD.b, set: (x) => setP(m, 'size', logInv(clamp(ux(x) * span, 0.08, 1.3), 0.08, 1.3)) }]; }
+    case 'pump': { const k = T.k(p), ph = 1 - 0.5 ** (1 / k), top = 0.85;
+      return [{ x: fx(0), y: fy((1 - p.depth) * top), set: (x, y) => setP(m, 'depth', 1 - uy(y) / top) },
+              { x: fx(ph / 4), y: fy((1 - p.depth * 0.5) * top), set: (x) => { const f = clamp(ux(x) * 4, 0.01, 0.95); setP(m, 'rel', logInv(clamp(Math.log(0.5) / Math.log(1 - f), 0.35, 5), 0.35, 5)); } }]; }
+  }
+  return [];
+}
+let grab = null;
+big.addEventListener('pointerdown', e => {
+  if (!sel || !ctx) return; const r = big.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
+  // handles() builds fresh objects on every call, so remember the dot by its index in this one list.
+  const hs = handles(sel); let best = null, bd = 28; for (const h of hs) { const d = Math.hypot(h.x - x, h.y - y); if (d < bd) { bd = d; best = h; } }
+  if (!best && hs.length === 1) best = hs[0];
+  if (best) { e.preventDefault(); grab = { i: hs.indexOf(best) }; try { big.setPointerCapture(e.pointerId); } catch {} best.set(x, y); return; }
+  const k = reelAt(x, y); if (k < 0) return;
+  // A hand on a reel: the tape stops under it, and turning it moves the tape by the angle turned.
+  e.preventDefault(); const rx = TYPES.tape.reelX()[k], cy = fy(0.5);
+  grab = { reel: k, m: sel, a: Math.atan2(y - cy, x - rx), t: e.timeStamp }; Object.assign(sel.reel, { held: true, which: k, v: 0 });
+  try { big.setPointerCapture(e.pointerId); } catch {}
+});
+function reelAt(x, y) { if (sel?.type !== 'tape' || !sel.reel) return -1; const T = TYPES.tape, R = T.reelR(); return T.reelX().findIndex(cx => Math.hypot(x - cx, y - fy(0.5)) < R); }
+function spinReel(e) {
+  const r = big.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top, rx = TYPES.tape.reelX()[grab.reel], a = Math.atan2(y - fy(0.5), x - rx);
+  let da = a - grab.a; da -= 2 * Math.PI * Math.round(da / (2 * Math.PI));
+  const dt = Math.max(0.008, (e.timeStamp - grab.t) / 1000), pack = grab.reel ? 0.36 : 0.5;
+  // Radians to seconds of tape: the reel turns K * 0.43 / pack radians per second of tape.
+  const v = da / (TYPES.tape.K * 0.43 / pack) / dt; grab.m.reel.v = grab.m.reel.v * 0.5 + v * 0.5; grab.a = a; grab.t = e.timeStamp;
+}
+function letGo() { if (grab?.reel !== undefined && grab.m.reel) grab.m.reel.held = false; grab = null; }
+// Move and release are heard on the window, so a drag keeps going even if the browser drops the capture
+// or the pointer leaves the picture.
+addEventListener('pointermove', e => { if (grab?.reel !== undefined) return spinReel(e); if (!grab || !sel) return; const r = big.getBoundingClientRect(); handles(sel)[grab.i]?.set(clamp(e.clientX - r.left, 0, r.width), clamp(e.clientY - r.top, 0, r.height)); });
+addEventListener('pointerup', letGo); addEventListener('pointercancel', letGo);
+big.addEventListener('pointermove', e => { if (!sel || grab || !ctx) return; const r = big.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
+  big.style.cursor = handles(sel).some(h => Math.hypot(h.x - x, h.y - y) < 28) || reelAt(x, y) >= 0 ? 'grab' : 'default'; });
+
+const fbuf = new Float32Array(2048), tbuf = new Float32Array(4096), tbuf2 = new Float32Array(4096);
+const hist = new Map();   // per-module level history for the echo picture
+function spectrumPath(an, dashed, width, a) {
+  an.getFloatFrequencyData(fbuf); const sr = ctx.sampleRate, N = an.frequencyBinCount;
+  g.beginPath(); let first = true;
+  for (let px = 0; px <= W - PAD.l - PAD.r; px += 2) {
+    const f = logMap(px / (W - PAD.l - PAD.r), 20, 20000), bin = Math.min(N - 1, Math.round(f / (sr / 2) * N));
+    let v = -120; for (let k = Math.max(0, bin - 1); k <= Math.min(N - 1, bin + 1); k++) v = Math.max(v, fbuf[k]);
+    const y = fy(clamp((v + 100) / 80) * 0.8);
+    first ? g.moveTo(PAD.l + px, y) : g.lineTo(PAD.l + px, y); first = false;
+  }
+  g.setLineDash(dashed ? [3, 4] : []); g.lineWidth = width; g.strokeStyle = alpha(col.fg, a); g.stroke(); g.setLineDash([]);
+}
+function axisF() {
+  g.fillStyle = col.mu; g.font = '10.5px "Geist Mono", ui-monospace, monospace'; g.textAlign = 'center';
+  for (const f of [100, 1000, 10000]) { const x = fx(logInv(f, 20, 20000)); g.fillText(f >= 1000 ? f / 1000 + 'k' : f, x, H - 12);
+    g.strokeStyle = alpha(col.bd, 0.7); g.beginPath(); g.moveTo(x, PAD.t); g.lineTo(x, H - PAD.b); g.stroke(); }
+  g.strokeStyle = col.bd; g.beginPath(); g.moveTo(PAD.l, H - PAD.b); g.lineTo(W - PAD.r, H - PAD.b); g.stroke();
+}
+function dot(x, y, r = 7) {
+  g.fillStyle = alpha(col.fg, 0.12); g.beginPath(); g.arc(x, y, r * 2.4, 0, 7); g.fill();
+  g.fillStyle = col.fg; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
+}
+function peakOf(an) { an.getFloatTimeDomainData(tbuf); let p = 0; for (let i = 0; i < tbuf.length; i += 2) p = Math.max(p, Math.abs(tbuf[i])); return p; }
+
+const HALF_SPAN = 2.6;   // seconds of history the half-speed picture shows
+const PICS = {
+  tape(m) {
+    const T = TYPES.tape, now = ctx.currentTime, ph = H - PAD.t - PAD.b, r = m.reel || { lag: 0, held: false };
+    const thin = (a, lw = 0.75) => { g.strokeStyle = alpha(col.fg, a); g.lineWidth = lw; };
+    // The pitch, right across: the last 3 s, newest on the right, from the same sines as the sound plus the
+    // hand on the reel. Two scales: the inner 60 % is cents (25 to its edge), where wow and flutter live; past
+    // that it is plain speed, so a hand slowing the tape glides down to 'stopped' at the bottom edge (and a
+    // little under it when the tape runs backwards), and spinning it forward climbs to 3x at the top.
+    const x0 = fx(0), x1 = fx(1), mid = fy(0.5), span = 3, half = ph * 0.46, lo = 2 ** (-25 / 1200), up = 2 ** (25 / 1200);
+    const yOf = sp => { const c = sp > 0 ? 1200 * Math.log2(sp) : -1e9;
+      const u = Math.abs(c) <= 25 ? 0.6 * c / 25 : sp < 1 ? -0.6 - 0.4 * Math.min(1.25, (lo - sp) / lo) : 0.6 + 0.4 * Math.min(1.1, (sp - up) / (3 - up));
+      return mid - u * half; };
+    const cy = c => yOf(2 ** (c / 1200));
+    const pk = T.cents(T.wowPk(m.p) + T.flPk(m.p));
+    thin(0.18); g.beginPath(); g.moveTo(x0, mid); g.lineTo(x1, mid); g.stroke();
+    g.setLineDash([2, 4]); thin(0.26); for (const sg of [-1, 1]) { g.beginPath(); g.moveTo(x0, cy(sg * pk)); g.lineTo(x1, cy(sg * pk)); g.stroke(); } g.setLineDash([]);
+    // Dropouts: where the dip buffer pulled the sound down hard, the line breaks.
+    const deep = t => { const u = ((t - m.n.t0) % 6 + 6) % 6; const d = m.n.dips.find(([t0, w]) => u >= t0 && u < t0 + w); return d && d[2] * m.p.wear > 0.2; };
+    thin(0.95, 1.1); g.beginPath(); let pen = false;
+    for (let i = 0; i <= 600; i++) { const t = now - span + span * i / 600, sp = 1 + T.speed(m, t) + T.rsAt(m, t) - 1;
+      const x = x0 + (x1 - x0) * i / 600, y = yOf(sp);
+      if (deep(t)) { pen = false; continue; } pen ? g.lineTo(x, y) : g.moveTo(x, y); pen = true; }
+    g.stroke(); g.lineWidth = 1;
+    // Two reels over the line: a rim, the tape pack, the hub and one spoke line, turning with the tape. The
+    // full reel turns slower than the empty one (same tape, bigger circle). Inside a reel the line is knocked back.
+    const pos = T.moved(m, now) - r.lag, R = T.reelR();
+    for (const [k, cx] of T.reelX().entries()) {
+      const pack = k ? 0.36 : 0.5, ang = pos * T.K * 0.43 / pack, ry = mid, grabbed = r.held && r.which === k;
+      g.fillStyle = alpha(col.bg, 0.82); g.beginPath(); g.arc(cx, ry, R, 0, 7); g.fill();
+      thin(grabbed ? 1 : 0.62, grabbed ? 1.2 : 0.8); g.beginPath(); g.arc(cx, ry, R, 0, 7); g.stroke();
+      thin(0.5); g.beginPath(); g.arc(cx, ry, R * pack, 0, 7); g.stroke();
+      thin(0.62); g.beginPath(); g.arc(cx, ry, R * 0.12, 0, 7); g.stroke();
+      thin(0.28); g.beginPath(); for (const sg of [1, -1]) { const c = Math.cos(ang) * sg, sn = Math.sin(ang) * sg; g.moveTo(cx + c * R * pack, ry + sn * R * pack); g.lineTo(cx + c * R, ry + sn * R); } g.stroke();
+    }
+    // Where on the tape the head is, in hours, minutes, seconds and frames (25 a second). It runs back when you spin back.
+    const fr = Math.max(0, pos), tc = [fr / 3600, fr / 60 % 60, fr % 60, fr * 25 % 25].map(v => String(Math.floor(v)).padStart(2, '0')).join(':');
+    g.fillStyle = col.fg; g.font = '11px "Geist Mono", ui-monospace, monospace'; g.textAlign = 'left'; g.fillText(tc, x0, H - 12);
+    g.fillStyle = col.mu; g.font = '10.5px "Geist Mono", ui-monospace, monospace';
+    g.fillText('+' + pk.toFixed(1) + ' ct', x0 + 4, cy(pk) - 6); g.textAlign = 'right'; g.fillText('now', x1, H - 12);
+    const [a, b] = handles(m); dot(a.x, a.y, 6); dot(b.x, b.y, 6);
+    g.fillStyle = col.fg; g.font = '11px "Geist Mono", ui-monospace, monospace'; g.textAlign = 'left';
+    g.fillText('wow', a.x + 14, a.y + 4); g.textAlign = 'right'; g.fillText('flutter', b.x - 14, b.y + 4);
+  },
+  split(m) {
+    axisF(); const T = TYPES.split, fc = T.f(m.p), lx = f => fx(logInv(f, 20, 20000));
+    spectrumPath(m.preTap, true, 1, 0.45); spectrumPath(m.tap, false, 1.5, 1);
+    // The two bands, from the maths: an LR4 band is a Butterworth squared, so |LP| = 1 / (1 + (f/fc)^4)
+    // and |HP| = (f/fc)^4 / (1 + (f/fc)^4). Both are -6 dB (one half) at the cross.
+    const curve = (fn, gain, dash) => { g.beginPath(); for (let i = 0; i <= 200; i++) { const f = logMap(i / 200, 20, 20000), r = (f / fc) ** 4, a = fn(r) * gain;
+      const y = fy(clamp(0.62 + 20 * Math.log10(Math.max(1e-6, a)) / 60)), x = fx(i / 200); i ? g.lineTo(x, y) : g.moveTo(x, y); }
+      g.setLineDash(dash); g.strokeStyle = alpha(col.fg, 0.7); g.lineWidth = 1.3; g.stroke(); g.setLineDash([]); g.lineWidth = 1; };
+    curve(r => 1 / (1 + r), T.G(m.p.lo), []); curve(r => r / (1 + r), T.G(m.p.hi), [5, 3]);
+    const [c, lo, hi] = handles(m);
+    g.strokeStyle = alpha(col.fg, 0.3); g.setLineDash([2, 4]); g.beginPath(); g.moveTo(c.x, PAD.t); g.lineTo(c.x, H - PAD.b); g.stroke(); g.setLineDash([]);
+    dot(c.x, c.y); dot(lo.x, lo.y, 6); dot(hi.x, hi.y, 6);
+    g.font = '11px "Geist Mono", ui-monospace, monospace'; g.fillStyle = col.fg; g.textAlign = 'left'; g.fillText(hz(fc), c.x + 16, c.y + 4);
+    const names = l => l.length ? l.map(x => TYPES[x.type].name.toLowerCase()).join(' > ') : 'dry';
+    g.fillStyle = col.mu; g.font = '10.5px "Geist Mono", ui-monospace, monospace';
+    g.textAlign = 'center'; g.fillText('low: ' + names(m.lanes.lo), lo.x, lo.y - 16); g.fillText('high: ' + names(m.lanes.hi), hi.x, hi.y - 16);
+  },
+  half(m) {
+    const T = TYPES.half, span = HALF_SPAN, now = ctx.currentTime, P = m.n.P || T.P(m.p), t0 = m.n.t0 || 0;
+    // Level history: input on top, output below, scrolling left.
+    const tr = hist.get(m) || []; tr.push({ t: now, a: Math.min(1, peakOf(m.preTap)), b: Math.min(1, peakOf(m.tap)) });
+    while (tr.length && tr[0].t < now - span) tr.shift(); hist.set(m, tr);
+    const tx = t => fx(1 - (now - t) / span), hh = (H - PAD.t - PAD.b) * 0.3, topMid = PAD.t + hh / 2, botMid = H - PAD.b - 14 - hh / 2;
+    g.fillStyle = alpha(col.fg, 0.14); for (const e of tr) { const x = tx(e.t); g.fillRect(x, topMid - e.a * hh / 2, 2, e.a * hh); g.fillRect(x, botMid - e.b * hh / 2, 2, e.b * hh); }
+    g.fillStyle = col.mu; g.font = '10.5px "Geist Mono", ui-monospace, monospace'; g.textAlign = 'left';
+    g.fillText('in', PAD.l - 34, topMid + 4); g.fillText('out', PAD.l - 34, botMid + 4);
+    // Every P/2 a new piece starts (the two heads take turns, bright and dim). Its slice of the input,
+    // [t, t + P/2], is marked on top; below, its fade over [t, t + P], where that slice plays at half speed.
+    // Neighbouring fades overlap by half and add up to one, so the level stays even.
+    const half = P / 2, left = fx(0), right = fx(1), base = botMid + hh / 2, kFirst = Math.floor((now - span - P - t0) / half), kLast = Math.floor((now - t0) / half);
+    let shown = false;
+    for (let k = kLast; k >= kFirst; k--) { const t = t0 + k * half, odd = k & 1, b = odd ? 0.4 : 0.9;
+      const xa = tx(t), xb = tx(t + half), xc = tx(t + P); if (xa > right || xc < left) continue;
+      const sy = topMid + (odd ? hh / 2 + 4 : -hh / 2 - 6);
+      g.fillStyle = alpha(col.fg, b * 0.6); g.fillRect(Math.max(left, xa), sy, Math.max(0, Math.min(right, xb) - Math.max(left, xa)), 2);
+      g.strokeStyle = alpha(col.fg, b); g.lineWidth = odd ? 1 : 1.4; g.beginPath(); let first = true;
+      for (let i = 0; i <= 48; i++) { const x = xa + (xc - xa) * i / 48; if (x < left || x > right) continue; const y = base - Math.sin(Math.PI * i / 48) ** 2 * hh;
+        first ? g.moveTo(x, y) : g.lineTo(x, y); first = false; } g.stroke(); g.lineWidth = 1;
+      // One worked example: the newest whole piece, its slice joined to its stretch.
+      if (!shown && !odd && xa >= left && xc <= right) { shown = true;
+        g.fillStyle = alpha(col.fg, 0.06); g.beginPath(); g.moveTo(xa, sy + 2); g.lineTo(xb, sy + 2); g.lineTo(xc, base); g.lineTo(xa, base); g.closePath(); g.fill();
+        g.strokeStyle = alpha(col.fg, 0.3); g.setLineDash([2, 4]); g.beginPath(); g.moveTo(xa, sy + 2); g.lineTo(xa, base); g.moveTo(xb, sy + 2); g.lineTo(xc, base); g.stroke(); g.setLineDash([]); }
+    }
+    g.strokeStyle = col.bd; g.beginPath(); g.moveTo(left, base); g.lineTo(right, base); g.stroke();
+    // The size ruler: one piece's length, from the left edge.
+    const h = handles(m)[0]; g.strokeStyle = col.fg; g.beginPath(); g.moveTo(fx(0), h.y); g.lineTo(h.x, h.y); g.moveTo(fx(0), h.y - 4); g.lineTo(fx(0), h.y + 4); g.stroke();
+    dot(h.x, h.y, 6); g.fillStyle = col.fg; g.textAlign = 'left'; g.font = '11px "Geist Mono", ui-monospace, monospace'; g.fillText(ms(P), h.x + 14, h.y + 4);
+    g.fillStyle = col.mu; g.textAlign = 'right'; g.font = '10.5px "Geist Mono", ui-monospace, monospace'; g.fillText('now', fx(1), H - 12);
+  },
+  pump(m) {
+    const T = TYPES.pump, k = T.k(m.p), d = m.p.depth, top = 0.85, bar = 4 * BEAT;
+    const gain = ph => 1 - d * (1 - ph) ** k;
+    // Beat lines and numbers.
+    g.font = '10.5px "Geist Mono", ui-monospace, monospace'; g.textAlign = 'left';
+    for (let b = 0; b < 4; b++) { const x = fx(b / 4); g.strokeStyle = alpha(col.bd, b ? 0.7 : 1); g.beginPath(); g.moveTo(x, PAD.t); g.lineTo(x, H - PAD.b); g.stroke(); g.fillStyle = col.mu; g.fillText(String(b + 1), x + 4, H - 12); }
+    g.strokeStyle = alpha(col.fg, 0.25); g.setLineDash([3, 4]); g.beginPath(); g.moveTo(fx(0), fy(top)); g.lineTo(fx(1), fy(top)); g.stroke(); g.setLineDash([]);
+    // The dip, hatched, then the curve itself.
+    const n = 400, ys = []; for (let i = 0; i < n; i++) { const u = i / n, ph = (u * 4) % 1; ys.push(fy(gain(ph) * top)); }
+    g.strokeStyle = alpha(col.fg, 0.16); g.beginPath(); for (let i = 0; i < n; i += 2) { const x = fx(i / n); g.moveTo(x, fy(top)); g.lineTo(x, ys[i]); } g.stroke();
+    g.strokeStyle = col.fg; g.lineWidth = 1.6; g.beginPath(); ys.forEach((y, i) => { const x = fx(i / n); i ? g.lineTo(x, y) : g.moveTo(x, y); }); g.stroke(); g.lineWidth = 1;
+    // Playhead, locked to the loop's beat clock, and the output level riding it.
+    if (playing) { const u = ((((ctx.currentTime - beatZero) % bar) + bar) % bar) / bar, x = fx(u), lv = Math.min(1, peakOf(m.tap));
+      g.strokeStyle = alpha(col.fg, 0.5); g.beginPath(); g.moveTo(x, PAD.t); g.lineTo(x, H - PAD.b); g.stroke();
+      g.fillStyle = alpha(col.fg, 0.3); g.fillRect(x - 3, H - PAD.b - lv * (H - PAD.t - PAD.b) * top, 6, lv * (H - PAD.t - PAD.b) * top);
+      g.fillStyle = col.fg; g.beginPath(); g.arc(x, fy(gain((u * 4) % 1) * top), 3.5, 0, 7); g.fill(); }
+    const [a, b] = handles(m); dot(a.x, a.y); dot(b.x, b.y, 6);
+    g.fillStyle = col.fg; g.textAlign = 'left'; g.font = '11px "Geist Mono", ui-monospace, monospace';
+    g.fillText('-' + Math.round(d * 100) + ' %', a.x + 16, a.y + 4); g.fillText('back in ' + ms(T.back(m.p)), b.x + 14, b.y - 10);
+  },
+  drive(m) {
+    const T = TYPES.drive, k = T.k(m.p), cx = fx(0.5), cy = fy(0.5), rx = (W - PAD.l - PAD.r) / 2 * 0.6, ry = (H - PAD.t - PAD.b) / 2;
+    g.strokeStyle = alpha(col.fg, 0.25); g.setLineDash([3, 4]); g.beginPath(); g.moveTo(cx - rx, cy + ry); g.lineTo(cx + rx, cy - ry); g.stroke(); g.setLineDash([]);
+    g.strokeStyle = col.bd; g.beginPath(); g.moveTo(cx - rx, cy); g.lineTo(cx + rx, cy); g.moveTo(cx, cy - ry); g.lineTo(cx, cy + ry); g.stroke();
+    g.strokeStyle = col.fg; g.lineWidth = 1.6; g.beginPath();
+    for (let i = 0; i <= 200; i++) { const x = i / 100 - 1, y = Math.tanh(k * x) / Math.tanh(k); const px = cx + x * rx, py = cy - y * ry; i ? g.lineTo(px, py) : g.moveTo(px, py); }
+    g.stroke(); g.lineWidth = 1;
+    // The music rides the curve: a dot at the input's present peak, with a short trail.
+    const pk = Math.min(1, peakOf(m.preTap)); const tr = hist.get(m) || []; tr.push(pk); if (tr.length > 24) tr.shift(); hist.set(m, tr);
+    tr.forEach((v, i) => { const x = v, y = Math.tanh(k * x) / Math.tanh(k); g.fillStyle = alpha(col.fg, i / tr.length * 0.35); g.beginPath(); g.arc(cx + x * rx, cy - y * ry, 2.5, 0, 7); g.fill(); });
+    { const y = Math.tanh(k * pk) / Math.tanh(k); g.fillStyle = col.fg; g.beginPath(); g.arc(cx + pk * rx, cy - y * ry, 3.5, 0, 7); g.fill(); }
+    // Overtones the curve adds, measured on a test sine through the same curve (odd harmonics, tanh is symmetric).
+    const bars = harmonics(k); const bx = fx(0.86), bw = 6;
+    bars.forEach((v, i) => { const h = v * (H - PAD.t - PAD.b) * 0.8, x = bx + i * 12; g.fillStyle = alpha(col.fg, i ? 0.55 : 0.9); g.fillRect(x, H - PAD.b - h, bw, h); });
+    g.fillStyle = col.mu; g.font = '10.5px "Geist Mono", ui-monospace, monospace'; g.textAlign = 'left'; g.fillText('1  3  5  7', bx - 1, H - 12);
+    const h = handles(m)[0]; dot(h.x, h.y);
+  },
+  filter(m) {
+    axisF(); const T = TYPES.filter;
+    spectrumPath(m.preTap, true, 1, 0.45); spectrumPath(m.tap, false, 1.5, 1);
+    // The filter's own response, from the node itself.
+    const n = 200, fr = new Float32Array(n), mag = new Float32Array(n), ph = new Float32Array(n);
+    for (let i = 0; i < n; i++) fr[i] = logMap(i / (n - 1), 20, 20000);
+    m.n.bq.getFrequencyResponse(fr, mag, ph);
+    g.strokeStyle = alpha(col.fg, 0.6); g.lineWidth = 1; g.beginPath();
+    for (let i = 0; i < n; i++) { const db = 20 * Math.log10(Math.max(1e-6, mag[i])), y = fy(clamp(0.62 + db / 60)); const x = fx(i / (n - 1)); i ? g.lineTo(x, y) : g.moveTo(x, y); }
+    g.stroke();
+    const h = handles(m)[0]; g.strokeStyle = alpha(col.fg, 0.3); g.setLineDash([2, 4]); g.beginPath(); g.moveTo(h.x, PAD.t); g.lineTo(h.x, H - PAD.b); g.stroke(); g.setLineDash([]);
+    dot(h.x, h.y); g.fillStyle = col.fg; g.font = '11px "Geist Mono", ui-monospace, monospace'; g.textAlign = 'left'; g.fillText(hz(T.f(m.p)), h.x + 16, h.y - 12);
+  },
+  echo(m) {
+    const T = TYPES.echo, span = 4, s = T.sec(m.p), fb = T.FB(m.p);
+    // Level history scrolls behind, so you see the hits go by.
+    const lv = Math.min(1, peakOf(m.tap)); const tr = hist.get(m) || []; tr.push(lv); if (tr.length > 240) tr.shift(); hist.set(m, tr);
+    g.fillStyle = alpha(col.fg, 0.08); tr.forEach((v, i) => { const x = PAD.l + i / 240 * (W - PAD.l - PAD.r), h = v * (H - PAD.t - PAD.b) * 0.5; g.fillRect(x, fy(0.5) - h / 2, 2, h); });
+    g.strokeStyle = col.bd; g.beginPath(); g.moveTo(PAD.l, H - PAD.b); g.lineTo(W - PAD.r, H - PAD.b); g.stroke();
+    g.fillStyle = col.mu; g.font = '10.5px "Geist Mono", ui-monospace, monospace'; g.textAlign = 'center';
+    for (let t = 0; t <= span; t++) g.fillText(t + 's', fx(t / span), H - 12);
+    // The hit, then each repeat: lower by the feedback, softer at the edges as the tone takes its top.
+    const toneU = m.p.tone;
+    for (let k = 0, a = 1; k * s <= span && a > 0.01; k++, a *= fb) {
+      const x = fx(k * s / span), y = fy(0.92 * a), blur = k ? (1 - toneU) * k * 1.6 : 0;
+      g.strokeStyle = alpha(col.fg, k ? 0.85 : 1); g.lineWidth = k ? 1.4 : 2;
+      g.shadowColor = col.fg; g.shadowBlur = blur; g.beginPath(); g.moveTo(x, H - PAD.b); g.lineTo(x, y); g.stroke(); g.shadowBlur = 0;
+      g.fillStyle = col.fg; g.beginPath(); g.arc(x, y, k ? 2.5 : 3.5, 0, 7); g.fill();
+      if (!k) { g.fillStyle = col.mu; g.textAlign = 'left'; g.fillText('hit', x + 8, y + 4); }
+    }
+    g.lineWidth = 1; for (const h of handles(m)) dot(h.x, h.y, 6);
+  },
+  ring(m) {
+    const T = TYPES.ring, fc = T.f(m.p), sr = ctx.sampleRate;
+    // Top strip: carrier faint, output bright.
+    m.tap.getFloatTimeDomainData(tbuf); const top = PAD.t, hgt = (H - PAD.t - PAD.b) * 0.3, mid = top + hgt / 2, n = 600;
+    g.strokeStyle = alpha(col.fg, 0.2); g.beginPath(); for (let i = 0; i < n; i++) { const x = PAD.l + i / n * (W - PAD.l - PAD.r), y = mid - Math.sin(2 * Math.PI * fc * i / sr) * hgt * 0.45; i ? g.lineTo(x, y) : g.moveTo(x, y); } g.stroke();
+    g.strokeStyle = col.fg; g.lineWidth = 1.4; g.beginPath(); let pk = 1e-3; for (let i = 0; i < n; i++) pk = Math.max(pk, Math.abs(tbuf[i]));
+    for (let i = 0; i < n; i++) { const x = PAD.l + i / n * (W - PAD.l - PAD.r), y = mid - tbuf[i] / pk * hgt * 0.45; i ? g.lineTo(x, y) : g.moveTo(x, y); } g.stroke(); g.lineWidth = 1;
+    // Bottom: the input's strongest partials (faint stems) and the sum and difference each one makes.
+    const lo = 20, hi = 4000, lx = f => fx(logInv(clamp(f, lo, hi), lo, hi)), base = H - PAD.b, sh = (H - PAD.t - PAD.b) * 0.5;
+    g.strokeStyle = col.bd; g.beginPath(); g.moveTo(PAD.l, base); g.lineTo(W - PAD.r, base); g.stroke();
+    g.fillStyle = col.mu; g.font = '10.5px "Geist Mono", ui-monospace, monospace'; g.textAlign = 'center';
+    for (const f of [50, 100, 500, 1000, 2000]) g.fillText(f >= 1000 ? f / 1000 + 'k' : f, lx(f), H - 12);
+    const peaks = findPeaks(m.preTap, 6, 30, 3000), d = m.p.depth;
+    for (const pk2 of peaks) {
+      const x = lx(pk2.f), h = pk2.a * sh;
+      g.strokeStyle = alpha(col.fg, 0.3); g.beginPath(); g.moveTo(x, base); g.lineTo(x, base - h); g.stroke();
+      for (const f2 of [pk2.f + fc, Math.abs(pk2.f - fc)]) { if (f2 < lo || f2 > hi) continue; const x2 = lx(f2), h2 = h * d * 0.5;
+        g.strokeStyle = alpha(col.fg, 0.18); g.setLineDash([2, 3]); g.beginPath(); g.moveTo(x, base - h); g.lineTo(x2, base - h2); g.stroke(); g.setLineDash([]);
+        g.strokeStyle = col.fg; g.beginPath(); g.moveTo(x2, base); g.lineTo(x2, base - h2); g.stroke(); g.fillStyle = col.fg; g.beginPath(); g.arc(x2, base - h2, 2.2, 0, 7); g.fill(); }
+    }
+    const h = handles(m)[0]; g.strokeStyle = alpha(col.fg, 0.35); g.setLineDash([3, 4]); g.beginPath(); g.moveTo(h.x, PAD.t + hgt + 8); g.lineTo(h.x, base); g.stroke(); g.setLineDash([]);
+    dot(h.x, h.y); g.fillStyle = col.fg; g.textAlign = 'left'; g.font = '11px "Geist Mono", ui-monospace, monospace'; g.fillText(`${hz(fc)}, depth ${pct(d)}`, h.x + 16, h.y - 10);
+  },
+  crush(m) {
+    const T = TYPES.crush, levels = 2 ** (T.B(m.p) - 1), mid = fy(0.5), amp = (H - PAD.t - PAD.b) * 0.45, n = 512;
+    m.preTap.getFloatTimeDomainData(tbuf); let pk = 1e-3; for (let i = 0; i < n; i++) pk = Math.max(pk, Math.abs(tbuf[i]));
+    const sc = Math.min(4, 0.9 / pk);   // zoom quiet input up so the stairs show
+    if (levels <= 64) { g.strokeStyle = alpha(col.bd, 0.8); for (let q = -levels; q <= levels; q++) { const y = mid - q / levels * sc * amp; if (y < PAD.t || y > H - PAD.b) continue; g.beginPath(); g.moveTo(PAD.l, y); g.lineTo(W - PAD.r, y); g.stroke(); } }
+    g.strokeStyle = alpha(col.fg, 0.35); g.beginPath(); for (let i = 0; i < n; i++) { const x = PAD.l + i / n * (W - PAD.l - PAD.r - 60), y = mid - tbuf[i] * sc * amp; i ? g.lineTo(x, y) : g.moveTo(x, y); } g.stroke();
+    g.strokeStyle = col.fg; g.lineWidth = 1.6; g.beginPath(); let py = 0;
+    for (let i = 0; i < n; i++) { const x = PAD.l + i / n * (W - PAD.l - PAD.r - 60), v = Math.round(tbuf[i] * levels) / levels, y = mid - v * sc * amp; if (!i) g.moveTo(x, y); else { g.lineTo(x, py); g.lineTo(x, y); } py = y; }
+    g.stroke(); g.lineWidth = 1;
+    const h = handles(m)[0]; dot(h.x, h.y); g.fillStyle = col.fg; g.textAlign = 'right'; g.font = '11px "Geist Mono", ui-monospace, monospace'; g.fillText(T.B(m.p) + ' bits', h.x - 16, h.y + 4);
+  },
+  reverb(m) {
+    const T = TYPES.reverb, span = 10, Tl = T.T(m.p), Th = T.Th(m.p), lo = 60, hi = 16000;
+    const decayAt = f => Tl * (Th / Tl) ** logInv(f, lo, hi);
+    // Dots: energy over time and frequency, bigger where louder; dotted -24 and -48 dB lines.
+    const cols = 70, rows = 22, cw = (W - PAD.l - PAD.r) / cols, rh = (H - PAD.t - PAD.b) / rows, lvl = Math.min(1, peakOf(m.preTap) * 1.5);
+    for (let r = 0; r < rows; r++) { const f = logMap((r + 0.5) / rows, lo, hi), T60 = decayAt(f);
+      for (let c = 0; c < cols; c++) { const t = (c + 0.5) / cols * span, db = -60 * t / T60; if (db < -60) break;
+        const s = (1 + db / 60); g.fillStyle = alpha(col.fg, 0.08 + s * 0.4); const sz = 1 + s * Math.min(cw, rh) * 0.45; g.fillRect(PAD.l + c * cw + (cw - sz) / 2, fy((r + 0.5) / rows) - sz / 2, sz, sz); } }
+    for (const db of [-24, -48]) { g.strokeStyle = alpha(col.fg, 0.35); g.setLineDash([2, 4]); g.beginPath();
+      for (let r = 0; r <= rows; r++) { const f = logMap(r / rows, lo, hi), x = fx(Math.min(1, decayAt(f) * -db / 60 / span)), y = fy(r / rows); r ? g.lineTo(x, y) : g.moveTo(x, y); } g.stroke(); g.setLineDash([]);
+      g.fillStyle = col.mu; g.textAlign = 'left'; g.font = '10px "Geist Mono", ui-monospace, monospace'; g.fillText(db, fx(Math.min(1, Tl * -db / 60 / span)) + 4, H - PAD.b - 6); }
+    // The hit: a bright bar on the left that flashes with the input.
+    g.fillStyle = alpha(col.fg, 0.25 + lvl * 0.75); g.fillRect(PAD.l - 6, PAD.t, 3, H - PAD.t - PAD.b);
+    const [a, b] = handles(m); g.strokeStyle = col.fg; g.lineWidth = 2; g.beginPath();
+    for (let r = 0; r <= rows; r++) { const x = fx(Math.min(1, decayAt(logMap(r / rows, lo, hi)) / span)), y = fy(r / rows); r ? g.lineTo(x, y) : g.moveTo(x, y); }
+    g.stroke(); g.lineWidth = 1;
+    dot(a.x, a.y, 6); dot(b.x, b.y, 6);
+    g.fillStyle = col.mu; g.font = '10.5px "Geist Mono", ui-monospace, monospace'; g.textAlign = 'center';
+    for (let t = 0; t <= span; t += 2) g.fillText(t + 's', fx(t / span), H - 12);
+    g.textAlign = 'right'; for (const f of [100, 1000, 10000]) g.fillText(f >= 1000 ? f / 1000 + 'k' : f, PAD.l - 12, fy(logInv(f, lo, hi)) + 4);
+  }
+};
+// Harmonic levels of a full-scale sine through tanh(kx)/tanh(k), by a direct DFT of one period.
+const harmCache = new Map();
+function harmonics(k) {
+  const key = k.toFixed(2); if (harmCache.has(key)) return harmCache.get(key);
+  const n = 512, out = [];
+  for (const h of [1, 3, 5, 7]) { let re = 0, im = 0; for (let i = 0; i < n; i++) { const y = Math.tanh(k * Math.sin(2 * Math.PI * i / n)) / Math.tanh(k); re += y * Math.cos(2 * Math.PI * h * i / n); im += y * Math.sin(2 * Math.PI * h * i / n); } out.push(Math.hypot(re, im) * 2 / n); }
+  const top = out[0] || 1, v = out.map(x => x / top); harmCache.set(key, v); return v;
+}
+function findPeaks(an, count, lo, hi) {
+  an.getFloatFrequencyData(fbuf); const sr = ctx.sampleRate, N = an.frequencyBinCount, bw = sr / 2 / N, out = [];
+  for (let i = Math.ceil(lo / bw) + 1; i < Math.min(N - 1, hi / bw); i++) if (fbuf[i] > fbuf[i - 1] && fbuf[i] >= fbuf[i + 1] && fbuf[i] > -75) out.push({ f: i * bw, a: clamp((fbuf[i] + 90) / 70) });
+  out.sort((a, b) => b.a - a.a); const pick = [];
+  for (const p of out) { if (pick.every(q => Math.abs(Math.log2(p.f / q.f)) > 0.15)) pick.push(p); if (pick.length >= count) break; }
+  return pick;
+}
+
+/* ================= Frame loop ================= */
+// The small card display: a calm, scrolling envelope, not the raw wave. Every 40 ms the card keeps one
+// column (the loudest peak and the average RMS heard in it, smoothed: quick to rise, slow to fall), and
+// the last ~3.4 s scroll right to left. It is drawn mirrored around the centre: a bright outline at the
+// peak, a dimmer one at the RMS, and fine vertical hatching inside for a little body.
+const HIST = 160, STEP = 40;
+function mini(m, now) {
+  const c = m.mini, w = c.clientWidth, h = c.clientHeight; if (!w) return;
+  if (c.width !== w * dpr) { c.width = w * dpr; c.height = h * dpr; }
+  if (!m.hist) { m.hist = { pk: new Float32Array(HIST), rms: new Float32Array(HIST), n: 0, t: now, cpk: 0, crm: 0, crn: 0, spk: 0, srm: 0 }; }
+  const H0 = m.hist;
+  // only the newest 1024 samples (about 21 ms), so the beats stay sharp
+  m.tap.getFloatTimeDomainData(tbuf2); let pk = 0, e = 0; const n0 = tbuf2.length - 1024; for (let i = n0; i < tbuf2.length; i++) { const v = tbuf2[i]; pk = Math.max(pk, Math.abs(v)); e += v * v; }
+  const rms = Math.sqrt(e / 1024);
+  m.lvl = (m.lvl || 0) * 0.85 + Math.min(1, pk) * 0.15;
+  H0.cpk = Math.max(H0.cpk, pk); H0.crm += rms; H0.crn++;
+  while (now - H0.t >= STEP) {
+    H0.t += STEP;
+    const r = H0.crn ? H0.crm / H0.crn : 0, p = H0.cpk;
+    H0.spk += (p - H0.spk) * (p > H0.spk ? 0.6 : 0.18); H0.srm += (r - H0.srm) * (r > H0.srm ? 0.5 : 0.15);
+    H0.pk[H0.n % HIST] = H0.spk; H0.rms[H0.n % HIST] = H0.srm; H0.n++;
+    H0.cpk = 0; H0.crm = 0; H0.crn = 0;
+    if (now - H0.t > 1000) H0.t = now;          // after a hidden tab, don't replay the gap
+  }
+  const x = c.getContext('2d'); x.setTransform(dpr, 0, 0, dpr, 0, 0); x.clearRect(0, 0, w, h);
+  const cols = Math.min(HIST, Math.floor(w / 2) + 1), mid = h / 2, amp = h * 0.46;
+  const at = (arr, i) => arr[(H0.n - cols + i + HIST * 4) % HIST] * (H0.n - cols + i >= 0 ? 1 : 0);
+  // Auto range: the loudest column on show fills 90 %, so the shape of the dynamics shows even on a hot
+  // chain (the meter in the dock shows the real level). Silence stays a flat line.
+  // The quietest column sits at 30 %, so a dense, steady sound still breathes instead of filling the box.
+  let top = 0.05, lo = 1; for (let i = 0; i < cols; i++) { const v = at(H0.pk, i); top = Math.max(top, v); if (H0.n - cols + i >= 0) lo = Math.min(lo, v); }
+  lo = Math.min(lo, top * 0.9);
+  H0.top = H0.top ? H0.top + (top - H0.top) * 0.05 : top; H0.lo = H0.lo == null ? lo : H0.lo + (lo - H0.lo) * 0.05;
+  const sc = v => v <= 0.0005 ? 0 : amp * clamp(0.3 + 0.6 * (v - H0.lo) / Math.max(0.02, H0.top - H0.lo), 0.04, 1);
+  const X = i => w - (cols - 1 - i) * 2;
+  // hatching inside the peak outline
+  x.fillStyle = col.fg; x.globalAlpha = 0.07;
+  for (let i = 0; i < cols; i += 1) { const y = sc(at(H0.pk, i)); if (y > 0.5) x.fillRect(Math.round(X(i)), mid - y, 1, y * 2); }
+  // outlines: smooth curves through the column points, mirrored
+  // inner line: the outline scaled by RMS / peak, so it sits closer to the edge when the sound is dense
+  const inner = i => { const pk = at(H0.pk, i), r = at(H0.rms, i); return pk > 0 ? sc(pk) * clamp(1.3 * r / pk, 0.2, 0.92) : 0; };
+  const line = (arr, alpha, lw) => {
+    const Y = i => arr ? sc(at(arr, i)) : inner(i);
+    x.globalAlpha = alpha; x.lineWidth = lw; x.strokeStyle = col.fg; x.lineJoin = 'round';
+    for (const sgn of [-1, 1]) {
+      x.beginPath(); x.moveTo(X(0), mid + sgn * Y(0));
+      for (let i = 1; i < cols - 1; i++) { const xm = (X(i) + X(i + 1)) / 2, ym = mid + sgn * (Y(i) + Y(i + 1)) / 2; x.quadraticCurveTo(X(i), mid + sgn * Y(i), xm, ym); }
+      x.lineTo(X(cols - 1), mid + sgn * Y(cols - 1)); x.stroke();
+    }
+  };
+  // Knocked back on purpose: the cards are background, the big picture is where the eye goes.
+  line(null, 0.22, 0.6); line(H0.pk, 0.5, 0.75);
+  // a hairline centre, so silence still reads as a line
+  x.globalAlpha = 0.14; x.fillRect(0, Math.round(mid), w, 1);
+  x.globalAlpha = 1;
+}
+function frame() {
+  requestAnimationFrame(frame);
+  if (!ctx) { drawCables(0); return; }
+  let lv = 0; if (mtap) { mtap.getFloatTimeDomainData(tbuf2); for (let i = 0; i < tbuf2.length; i += 2) lv = Math.max(lv, Math.abs(tbuf2[i])); }
+  $('#lvl').style.width = Math.min(100, lv * 100) + '%';
+  { const now = performance.now(); for (const m of allMods()) mini(m, now); }
+  // Tape reels keep turning (and spin back up after a hand) whether or not their picture is open.
+  { const t = ctx.currentTime, dt = Math.min(0.1, t - (frame.t ?? t)); frame.t = t; for (const m of allMods()) if (m.type === 'tape') TYPES.tape.tick(m, t, dt); }
+  drawCables(Math.min(1, lv));
+  if (sel && W) {
+    g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
+    PICS[sel.type](sel);
+  }
+}
+
+/* ================= Controls ================= */
+function tabs(id, get, set) {
+  const el = document.getElementById(id), show = () => el.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === get()));
+  el.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; set(b.dataset.v); show(); }); show(); return show;
+}
+const showPal = () => { document.documentElement.setAttribute('data-pal', st.pal); readColours(); };
+tabs('pals', () => st.pal, v => { st.pal = v; showPal(); save(); }); showPal();
+const showSrc = tabs('src', () => source, v => { if (v === 'file' && !fileBuf) { $('#file').click(); return; } source = v; if (playing) { v === 'file' ? startFile() : stopFile(); } });
+$('#play').addEventListener('click', () => play(!playing));
+$('#open').addEventListener('click', () => $('#file').click());
+async function loadFile(f) { ensureAudio(); try { fileBuf = await ctx.decodeAudioData(await f.arrayBuffer()); source = 'file'; showSrc(); if (!playing) play(true); else startFile(); } catch { $('#say').textContent = 'that file would not open'; } }
+$('#file').addEventListener('change', e => { const f = e.target.files[0]; if (f) loadFile(f); e.target.value = ''; });
+addEventListener('dragover', e => { e.preventDefault(); document.body.classList.add('drop'); });
+addEventListener('dragleave', e => { if (!e.relatedTarget) document.body.classList.remove('drop'); });
+addEventListener('drop', e => { e.preventDefault(); document.body.classList.remove('drop'); const f = e.dataTransfer.files[0]; if (f) loadFile(f); });
+addEventListener('keydown', e => {
+  if (e.target.closest('input,#about,#menu')) return;
+  if (e.code === 'Space') { e.preventDefault(); play(!playing); }
+  else if ((e.key === 'b' || e.key === 'B') && sel) { setOn(sel, !sel.on); render(); openPanel(); save(); }
+  else if ((e.key === 'Delete' || e.key === 'Backspace') && sel) { e.preventDefault(); remove(sel); }
+});
+new MutationObserver(readColours).observe(document.documentElement, { attributes: true, attributeFilter: ['data-pal'] });
+
+// Before any sound: show the default chain as cards, so the page isn't empty. Audio starts on the first press.
+function preview() {
+  const fake = { createGain: () => ({}) };
+  const build = (list, inLane) => list.filter(c => TYPES[c.type] && !(inLane && c.type === 'split')).map(c => ({ id: Math.random().toString(36).slice(2, 8), type: c.type, p: { ...TYPES[c.type].p, ...(c.p || {}) }, on: c.on !== false, tap: null,
+    ...(c.type === 'split' ? { lanes: { hi: build(c.lanes?.hi || [], true), lo: build(c.lanes?.lo || [], true) } } : {}) }));
+  chain = build(savedChain(), false);
+  void fake; sel = chain[0]; render();
+  const T = TYPES[sel.type]; $('#ptitle').textContent = T.name; $('#psub').textContent = 'press play'; $('#legend').textContent = T.legend; $('#pkey').textContent = T.key; $('#rlab').textContent = T.rail.label;
+  $('#say').textContent = T.say(sel.p, sel); $('#rhint').textContent = T.rail.hint; $('#rail').value = sel.p[T.rail.key]; $('#rail').style.setProperty('--p', sel.p[T.rail.key] * 100 + '%');
+}
+preview();
+// The first real press swaps the preview cards for live ones.
+const realEnsure = ensureAudio;
+ensureAudio = function () { if (ctx) return; [...row.querySelectorAll(':scope > .card, :scope > .splitblock')].forEach(el => el.remove()); chain = []; realEnsure(); };
+requestAnimationFrame(frame);
+
+// For checks: the effects and the wiring, usable on an OfflineAudioContext.
+// firstHandle: where the open picture's first dot is, in page coordinates (for the drag check).
+const firstHandle = () => { if (!sel) return null; const h = handles(sel)[0], r = big.getBoundingClientRect(); return h ? { x: r.left + h.x, y: r.top + h.y } : null; };
+window.nodechain = { select: m => { sel = m; render(); openPanel(); }, allMods, listOf, get beatZero() { return beatZero; }, firstHandle, TYPES, makeModule, setOn, wire, get chain() { return chain; }, get ctx() { return ctx; }, play, addType, rewire };
+}
+</script>
+</body>
+</html>
