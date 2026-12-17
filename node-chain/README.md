@@ -22,6 +22,12 @@ Open `index.html` in a browser and press play, or drop any sound file on the pag
 - Moving a card rewires the graph behind a 15 ms dip in the output, so a reorder never clicks.
 - Each card has two analysers, one before and one after, so every picture can show the sound
   going in (faint or dashed) beside the sound coming out (bright).
+- The small display on each card is a calm, scrolling envelope, not the raw wave: every 40 ms it
+  keeps the loudest peak and the average RMS (quick to rise, slow to fall), and the last 3.4 s scroll
+  past, mirrored around the centre. Bright outline: the peak. Dim inner line: the peak scaled by RMS /
+  peak, so it sits near the edge when the sound is dense. Fine hatching inside for body. It is
+  auto-ranged (quietest column at 30 %, loudest at 90 %), so a hot chain still breathes; the meter in
+  the dock shows the real level.
 - The pictures are drawn from the settings, not guessed: the filter's curve comes from the
   biquad's own `getFrequencyResponse`, the drive shows its real tanh curve with the music as a
   dot on it, the reverb's bold line is the -60 dB contour of its own decay, the echo draws each
