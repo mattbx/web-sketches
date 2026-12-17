@@ -62,9 +62,16 @@ Open `index.html` in a browser and press play, or drop any sound file on the pag
     speed 1 - d'(t), so a wobble A sin(2 pi f t) gives a peak speed change of 2 pi f A. Each is two
     sines at unrelated rates (0.55 and 0.23 Hz, 8.3 and 13.1 Hz). Wear adds a soft saturation that
     keeps quiet sounds at their level, a Butterworth roll-off from 18 kHz down to 2.5 kHz, hiss and
-    dropouts, both from seeded buffers. The picture's reels turn by t - d(t), the tape actually moved,
-    so they slow and speed up with the sound; the line beside them is the pitch over the last 3 s,
-    drawn from the same sines. A dropout breaks the tape line at the head.
+    dropouts, both from seeded buffers. The picture's pitch line runs right across: the last 3 s,
+    drawn from the same sines (cents near the middle, plain speed past the dashed band, so a stopped
+    tape sits at the bottom), with a gap wherever a dropout bit. Two plain reels sit on it and turn by
+    the tape actually moved; the timecode is that position. Grab a reel to put a hand on the tape:
+    held still it spins down in about half a second, turned it follows your hand (backwards too), let
+    go it spins back up. That is a second, long delay whose read point falls behind by lag(t), so
+    the speed is 1 - lag'(t); the level follows the speed (a tape head's output does), and once the
+    tape is running again the head jumps back to now under a 50 ms dip. The hand gets its own delay
+    because Chromium's delay gets less exact as its buffer grows (wow through a 10 s buffer came out
+    2 Hz off at 1 kHz, measured).
   - **reverb**: a convolver with a made-up impulse: two noise bands with their own exponential
     decays (lows last T, highs less), from a seeded random, so the tail is the same every load.
 - The loop is made in the page, no samples: 92 BPM, a kick, noise snare and hats, a two-chord
@@ -93,9 +100,11 @@ and below -60 dB a decade up; a ring mod in the low lane takes out 100 Hz while 
 untouched; half turns 440 Hz into 220 Hz; pump on DC follows 1 - depth x (1 - phase)^k to four
 decimals; through tape a 1 kHz sine comes out at 1000 x (1 - d'(t)) Hz to within 0.1 Hz at every
 period, full wear keeps a quiet 100 Hz at 0.00 dB and takes 8 kHz to -21.7 dB, and worn tape (hiss,
-dropouts) repeats bit for bit. Then it drives the page: play, add two, add to a lane with its +, bypass one, drag a
+dropouts) repeats bit for bit; a hand lag rising 0.5 s over 1 s plays 1 kHz at 500 Hz and falling 0.5 s
+in 0.25 s plays it at 3000 Hz. Then it drives the page: play, add two, add to a lane with its +, bypass one, drag a
 dot in every card's picture, drag a card from one lane to the other, drag the split block along
-the row, no page errors.
+the row, hold a tape reel (it stops, falls behind and goes quiet) and let it go (back to speed
+and to now), no page errors.
 
 ## UI strings
 
@@ -114,6 +123,7 @@ the row, no page errors.
   `low:` / `high:` and `dry` in the picture; half `top: in   bottom: out, twice as long`, `drag the
   piece size`, `mix`, `how much of the slowed sound you hear`, `in`, `out`, `now`; pump `one bar of
   volume`, `drag the dip and the swell`, `depth`, `how far the volume drops on the beat`,
-  `back in`; tape `reels turn at the tape speed   line: pitch, last 3 s`, `drag wow and flutter`,
-  `wear`, `how old and tired the tape is`, `head`, `wow`, `flutter`, `ct`, `3 s ago`, `now`
+  `back in`; tape `line: pitch, last 3 s · gaps: dropouts`, `drag wow and flutter · hold or spin a
+  reel`, `wear`, `how old and tired the tape is`, `wow`, `flutter`, `ct`, `now`, the timecode
+  `00:00:00:00`
 - Dock: `Play`, `Pause`, `loop`, `file`, `Load a sound file`

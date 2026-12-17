@@ -138,6 +138,17 @@ const r = await pg.evaluate(async () => {
     const a = await run(), c = await run(); let same = true; for (let i = 0; i < a.length; i++) if (a[i] !== c[i]) { same = false; break; }
     let lo = 1; for (let i = 24000; i < a.length; i += 480) { let pk = 0; for (let j = i; j < i + 480; j++) pk = Math.max(pk, Math.abs(a[j])); lo = Math.min(lo, pk); }
     out.seeded = { same, lo }; }
+
+  // 15. A hand on the reel: the read head falls behind by lag(t) on top of the delay, so the speed is 1 - lag'(t).
+  //     lag rising 0.5 s over 1 s plays a 1 kHz sine at half speed (500 Hz); then lag falling 0.5 s in 0.25 s
+  //     plays it at 1 + 2 = 3x (3000 Hz).
+  { const ctx = off(2.2), m = N.makeModule(ctx, 'tape', { wow: 0, flutter: 0, wear: 0 });
+    for (const g of m.n.mods) now(g.gain, 0); now(m.n.lp.frequency, 18000); now(m.n.hissG.gain, 0); now(m.n.dd.gain, 0);
+    const o = m.n.lag.offset; o.setValueAtTime(0, 0.5); o.linearRampToValueAtTime(0.5, 1.5); o.linearRampToValueAtTime(0, 1.75);
+    const s = srcOf(ctx, sine(1000, 2.2)); N.wire(s, [m], ctx.destination); const y = (await ctx.startRendering()).getChannelData(0);
+    const fAt = (a, z) => { const ups = []; for (let i = Math.round(a * SR); i < z * SR; i++) if (y[i] <= 0 && y[i + 1] > 0) ups.push(i + y[i] / (y[i] - y[i + 1]));
+      return SR * (ups.length - 1) / (ups[ups.length - 1] - ups[0]); };
+    out.reel = { slow: fAt(0.7, 1.3), fast: fAt(1.55, 1.7) }; }
   return out;
 });
 
@@ -168,6 +179,8 @@ check('tape: biggest swing', Math.abs(r.tape.pkM - r.tape.pkW) < 0.1, r.tape.pkM
 check('tape: quiet sound keeps its level at full wear', Math.abs(r.wear.quiet) < 0.05, r.wear.quiet.toFixed(3) + ' dB', '0.00 dB');
 check('tape: top rolled off at full wear', Math.abs(r.wear.top + 21.7) < 0.2, r.wear.top.toFixed(2) + ' dB', '-21.7 dB');
 check('tape: worn tape repeats', r.seeded.same, r.seeded.same, 'true');
+check('tape: reel held back, half speed', Math.abs(r.reel.slow - 500) < 1, r.reel.slow.toFixed(2) + ' Hz', '500 Hz');
+check('tape: reel let go, catching up at 3x', Math.abs(r.reel.fast - 3000) < 5, r.reel.fast.toFixed(1) + ' Hz', '3000 Hz');
 check('tape: dropouts dip the sound', r.seeded.lo < 0.3, r.seeded.lo.toFixed(3), '< 0.3 (a 0.5 sine dipped by 0.3-0.9)');
 
 // The page itself: start, add, bypass, lanes, reorder, every picture drawn.
@@ -216,6 +229,18 @@ for (let k = 0; k < nMods; k++) {
   await pg.mouse.up(); await pg.waitForTimeout(200);
   const now = await pg.evaluate(() => window.nodechain.chain[0].id);
   check('drag the split to the right', now !== first, now, 'not ' + first); }
+// The tape reel: add Tape, press and hold its left reel. The tape must spin down and fall behind, and the
+// head turn the sound down; let go, it must spin back up and the head jump back to now.
+{ await pg.evaluate(() => { const N = window.nodechain; N.addType('tape'); N.select(N.allMods().find(m => m.type === 'tape')); scrollTo(0, 0); });
+  await pg.waitForTimeout(300);
+  const c = await pg.evaluate(() => { const T = window.nodechain.TYPES.tape, r = document.querySelector('#big').getBoundingClientRect(), H = r.height;
+    return { x: r.left + T.reelX()[0] + T.reelR() * 0.6, y: r.top + H - 34 - (H - 44 - 34) * 0.5 }; });
+  await pg.mouse.move(c.x, c.y); await pg.mouse.down(); await pg.waitForTimeout(900);
+  const held = await pg.evaluate(() => { const m = window.nodechain.allMods().find(m => m.type === 'tape'); return { rs: m.reel.rs, lag: m.reel.lag, head: m.n.head.gain.value }; });
+  await pg.mouse.up(); await pg.waitForTimeout(1300);
+  const back = await pg.evaluate(() => { const m = window.nodechain.allMods().find(m => m.type === 'tape'); return { rs: m.reel.rs, lag: m.reel.lag, off: m.n.lag.offset.value }; });
+  check('hold a tape reel', held.rs < 0.1 && held.lag > 0.4 && held.head < 0.2, `speed ${held.rs.toFixed(3)}, ${held.lag.toFixed(2)} s behind, head ${held.head.toFixed(3)}`, 'speed < 0.1, > 0.4 s behind, head < 0.2');
+  check('let the reel go', back.rs === 1 && back.lag === 0 && Math.abs(back.off) < 1e-6, `speed ${back.rs}, ${back.lag} s behind`, 'speed 1, 0 s behind'); }
 check('no page errors', errs.length === 0, errs.length ? errs.join(' | ') : 0, '0');
 
 await b.close();

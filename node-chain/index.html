@@ -355,10 +355,17 @@ const TYPES = {
     lpHz: p => 18000 * (2500 / 18000) ** p.wear,
     BASE: 0.012,
     build(ctx, m) {
-      const sh = ctx.createWaveShaper(), d = ctx.createDelay(0.05), lp = ctx.createBiquadFilter(), drop = ctx.createGain(), hissG = ctx.createGain(), dd = ctx.createGain();
+      const sh = ctx.createWaveShaper(), d = ctx.createDelay(0.05), hand = ctx.createDelay(this.MAXLAG + 0.1), lp = ctx.createBiquadFilter(), drop = ctx.createGain(), hissG = ctx.createGain(), dd = ctx.createGain();
       lp.type = 'lowpass'; lp.Q.value = -3.0103; d.delayTime.value = this.BASE; hissG.gain.value = 0; dd.gain.value = 0;
-      m.inp.connect(sh).connect(d).connect(lp).connect(drop).connect(m.wet);
+      // The reel: a hand on it makes the read head fall behind. 'lag' is how far, in seconds of tape, the second
+      // delay ('hand') reads back; while it grows at 1 s per second the tape stands still. It is its own long
+      // delay because Chromium's delay gets less exact as its buffer grows (wow on a 10 s buffer was 2 Hz off at
+      // 1 kHz, measured), and wow and flutter need the short one. A tape head's output is proportional to speed,
+      // so 'head' turns the sound down as the tape slows (and stops a held tape from sounding as DC).
+      const head = ctx.createGain(), lag = ctx.createConstantSource(); lag.offset.value = 0; hand.delayTime.value = 0;
+      m.inp.connect(sh).connect(d).connect(hand).connect(lp).connect(drop).connect(head).connect(m.wet);
       const t0 = ctx instanceof OfflineAudioContext ? 0 : ctx.currentTime, mods = [];
+      lag.connect(hand.delayTime); lag.start(t0);
       for (const [f] of this.amps(m.p)) { const o = ctx.createOscillator(), gn = ctx.createGain(); o.frequency.value = f; gn.gain.value = 0; o.connect(gn).connect(d.delayTime); o.start(t0); mods.push(gn); }
       // Hiss and dropouts come from seeded buffers, so a worn tape sounds the same on every load.
       const sr = ctx.sampleRate, r = rng(7), nb = ctx.createBuffer(1, sr * 2, sr), nd = nb.getChannelData(0);
@@ -368,7 +375,8 @@ const TYPES = {
       for (let t = 0.3; t < 5.7; t += 0.4 + r2() * 1.4) { const w = 0.03 + r2() * 0.12, depth = 0.3 + r2() * 0.6; dips.push([t, w, depth]);
         for (let i = 0; i < w * sr; i++) dv[Math.round(t * sr) + i] -= depth * Math.sin(Math.PI * i / (w * sr)) ** 2; }
       const ds = ctx.createBufferSource(); ds.buffer = db; ds.loop = true; ds.connect(dd).connect(drop.gain); ds.start(t0);
-      m.n = { sh, d, lp, drop, hissG, dd, mods, t0, dips, key: '' };
+      m.n = { sh, d, lp, drop, hissG, dd, mods, t0, dips, key: '', head, lag };
+      m.reel = { held: false, v: 0, rs: 1, lag: 0, still: 0, hist: [] };
     },
     apply(m, t) {
       this.amps(m.p).forEach(([, a], i) => m.n.mods[i].gain.setTargetAtTime(a, t, 0.05));
@@ -385,10 +393,40 @@ const TYPES = {
     speed(m, t) { const u = t - m.n.t0; return -this.amps(m.p).reduce((a, [f, A]) => a + 2 * Math.PI * f * A * Math.cos(2 * Math.PI * f * u), 0); },
     // How far the tape has moved by audio time t, in seconds of tape: t - d(t).
     moved(m, t) { const u = t - m.n.t0; return u - this.amps(m.p).reduce((a, [f, A]) => a + A * Math.sin(2 * Math.PI * f * u), 0); },
+    // The reel in the hand. Each frame: rs is the speed the hand allows (1 = no hand). Held still, the tape
+    // spins down over about half a second; spun by the hand, it follows the hand (backwards too); let go, it
+    // spins back up. lag grows by (1 - rs) per second. It can't go below 0 (the head can't read ahead of the
+    // tape that has arrived), and once the tape runs at speed again the head jumps back to now under a 50 ms dip.
+    MAXLAG: 10, K: 1.6,
+    reelR: () => Math.min((H - PAD.t - PAD.b) * 0.36, (fx(1) - fx(0)) * 0.11), reelX: () => [fx(0.3), fx(0.7)],   // K: reel turn in radians per second of tape
+    tick(m, now, dt) {
+      const r = m.reel, n = m.n; if (!r || !n.head) return;
+      const target = r.held ? r.v : 1, tau = r.held ? (Math.abs(r.v) > 0.02 ? 0.04 : 0.22) : 0.1;
+      r.rs += (target - r.rs) * (1 - Math.exp(-dt / tau)); if (r.held) r.v *= Math.exp(-dt / 0.06);
+      r.lag = clamp(r.lag + (1 - r.rs) * dt, 0, Math.min(this.MAXLAG, now - n.t0));
+      if ((r.lag === 0 && r.rs > 1) || (!r.held && Math.abs(r.rs - 1) < 1e-4)) r.rs = 1;
+      r.hist.push([now, r.rs]); while (r.hist.length && r.hist[0][0] < now - 3.5) r.hist.shift();
+      r.still = !r.held && Math.abs(r.rs - 1) < 0.01 ? r.still + dt : 0;
+      if (r.still > 0 && r.lag < 0.002) r.lag = 0;   // a crumb left from the spin-up: let the 20 ms glide take it
+      if (r.still > 0.4 && r.lag > 0.001 && !(r.jump > now)) {
+        // Catch up: dip, jump the head back to now, come back up. A jump in a delay's read point is a click,
+        // so it happens while the sound is down.
+        const g = n.head.gain; g.cancelScheduledValues(now); g.setValueAtTime(1, now); g.linearRampToValueAtTime(0, now + 0.02);
+        n.lag.offset.cancelScheduledValues(now); n.lag.offset.setValueAtTime(r.lag, now + 0.02); n.lag.offset.setValueAtTime(0, now + 0.021);
+        g.setValueAtTime(0, now + 0.025); g.linearRampToValueAtTime(1, now + 0.06); r.jump = now + 0.07; r.lag = 0; return;
+      }
+      if (r.jump > now) return;
+      n.lag.offset.cancelScheduledValues(now); n.lag.offset.setTargetAtTime(r.lag, now, 0.02);
+      n.head.gain.cancelScheduledValues(now); n.head.gain.setTargetAtTime(Math.min(1, Math.abs(r.rs)), now, 0.02);
+    },
+    // The hand's speed at time t, from the frames kept, straight lines between frames (1 when nothing holds it).
+    rsAt(m, t) { const h = m.reel?.hist; if (!h || !h.length || t < h[0][0]) return 1; let lo = 0, hi = h.length - 1;
+      while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (h[mid][0] <= t) lo = mid; else hi = mid - 1; }
+      const [ta, a] = h[lo], [tb, b] = h[Math.min(lo + 1, h.length - 1)]; return tb > ta ? a + (b - a) * (t - ta) / (tb - ta) : a; },
     sub: function (p) { return '±' + this.cents(this.wowPk(p) + this.flPk(p)).toFixed(0) + ' ct · ' + pct(p.wear); },
     say: function (p) { const w = this.cents(this.wowPk(p)), f = this.cents(this.flPk(p));
       return `the pitch drifts ±${w.toFixed(1)} cents slowly and shivers ±${f.toFixed(1)} cents fast, highs gone above ${hz(this.lpHz(p))}`; },
-    legend: 'reels turn at the tape speed   line: pitch, last 3 s', key: 'drag wow and flutter'
+    legend: 'line: pitch, last 3 s · gaps: dropouts', key: 'drag wow and flutter · hold or spin a reel'
   },
   split: {
     name: 'Split', desc: 'highs and lows, a chain each',
@@ -776,7 +814,7 @@ function handles(m) {
     case 'reverb': { const span = 10;
       return [{ x: fx(Math.min(1, T.T(p) / span)), y: fy(0), set: (x) => setP(m, 'decay', logInv(clamp(ux(x) * span, 0.3, 9), 0.3, 9)) },
               { x: fx(Math.min(1, T.Th(p) / span)), y: fy(1), set: (x) => setP(m, 'damp', logInv(clamp(ux(x) * span / T.T(p), 0.08, 1), 0.08, 1)) }]; }
-    case 'tape': return [{ x: fx(0.6), y: fy(0.5 + 0.42 * p.wow), set: (x, y) => setP(m, 'wow', (uy(y) - 0.5) / 0.42) },
+    case 'tape': return [{ x: fx(0.5), y: fy(0.5 + 0.42 * p.wow), set: (x, y) => setP(m, 'wow', (uy(y) - 0.5) / 0.42) },
                          { x: fx(0.94), y: fy(0.5 - 0.42 * p.flutter), set: (x, y) => setP(m, 'flutter', (0.5 - uy(y)) / 0.42) }];
     case 'split': { const fc = T.f(p), lx = f => fx(logInv(clamp(f, 20, 20000), 20, 20000));
       const lvl = k => ({ y: fy(clamp(0.62 + 20 * Math.log10(Math.max(1e-4, T.G(p[k]))) / 60)), set: (x, y) => setP(m, k, 0.75 * 10 ** ((uy(y) - 0.62) * 60 / 40)) });
@@ -796,14 +834,28 @@ big.addEventListener('pointerdown', e => {
   // handles() builds fresh objects on every call, so remember the dot by its index in this one list.
   const hs = handles(sel); let best = null, bd = 28; for (const h of hs) { const d = Math.hypot(h.x - x, h.y - y); if (d < bd) { bd = d; best = h; } }
   if (!best && hs.length === 1) best = hs[0];
-  if (best) { e.preventDefault(); grab = { i: hs.indexOf(best) }; try { big.setPointerCapture(e.pointerId); } catch {} best.set(x, y); }
+  if (best) { e.preventDefault(); grab = { i: hs.indexOf(best) }; try { big.setPointerCapture(e.pointerId); } catch {} best.set(x, y); return; }
+  const k = reelAt(x, y); if (k < 0) return;
+  // A hand on a reel: the tape stops under it, and turning it moves the tape by the angle turned.
+  e.preventDefault(); const rx = TYPES.tape.reelX()[k], cy = fy(0.5);
+  grab = { reel: k, m: sel, a: Math.atan2(y - cy, x - rx), t: e.timeStamp }; Object.assign(sel.reel, { held: true, which: k, v: 0 });
+  try { big.setPointerCapture(e.pointerId); } catch {}
 });
+function reelAt(x, y) { if (sel?.type !== 'tape' || !sel.reel) return -1; const T = TYPES.tape, R = T.reelR(); return T.reelX().findIndex(cx => Math.hypot(x - cx, y - fy(0.5)) < R); }
+function spinReel(e) {
+  const r = big.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top, rx = TYPES.tape.reelX()[grab.reel], a = Math.atan2(y - fy(0.5), x - rx);
+  let da = a - grab.a; da -= 2 * Math.PI * Math.round(da / (2 * Math.PI));
+  const dt = Math.max(0.008, (e.timeStamp - grab.t) / 1000), pack = grab.reel ? 0.36 : 0.5;
+  // Radians to seconds of tape: the reel turns K * 0.43 / pack radians per second of tape.
+  const v = da / (TYPES.tape.K * 0.43 / pack) / dt; grab.m.reel.v = grab.m.reel.v * 0.5 + v * 0.5; grab.a = a; grab.t = e.timeStamp;
+}
+function letGo() { if (grab?.reel !== undefined && grab.m.reel) grab.m.reel.held = false; grab = null; }
 // Move and release are heard on the window, so a drag keeps going even if the browser drops the capture
 // or the pointer leaves the picture.
-addEventListener('pointermove', e => { if (!grab || !sel) return; const r = big.getBoundingClientRect(); handles(sel)[grab.i]?.set(clamp(e.clientX - r.left, 0, r.width), clamp(e.clientY - r.top, 0, r.height)); });
-addEventListener('pointerup', () => { grab = null; }); addEventListener('pointercancel', () => { grab = null; });
+addEventListener('pointermove', e => { if (grab?.reel !== undefined) return spinReel(e); if (!grab || !sel) return; const r = big.getBoundingClientRect(); handles(sel)[grab.i]?.set(clamp(e.clientX - r.left, 0, r.width), clamp(e.clientY - r.top, 0, r.height)); });
+addEventListener('pointerup', letGo); addEventListener('pointercancel', letGo);
 big.addEventListener('pointermove', e => { if (!sel || grab || !ctx) return; const r = big.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
-  big.style.cursor = handles(sel).some(h => Math.hypot(h.x - x, h.y - y) < 28) ? 'grab' : 'default'; });
+  big.style.cursor = handles(sel).some(h => Math.hypot(h.x - x, h.y - y) < 28) || reelAt(x, y) >= 0 ? 'grab' : 'default'; });
 
 const fbuf = new Float32Array(2048), tbuf = new Float32Array(4096), tbuf2 = new Float32Array(4096);
 const hist = new Map();   // per-module level history for the echo picture
@@ -833,45 +885,43 @@ function peakOf(an) { an.getFloatTimeDomainData(tbuf); let p = 0; for (let i = 0
 const HALF_SPAN = 2.6;   // seconds of history the half-speed picture shows
 const PICS = {
   tape(m) {
-    const T = TYPES.tape, now = ctx.currentTime, ph = H - PAD.t - PAD.b, R = Math.min(ph * 0.4, (fx(0.46) - fx(0)) / 4.6);
-    const cy = PAD.t + R + 2, cxL = fx(0) + R * 1.1, cxR = cxL + R * 2.5, pos = T.moved(m, now), wear = m.p.wear;
-    // Where the dropout buffer is now (it loops every 6 s), so the picture's gaps match the sound's.
-    const dt = ((now - m.n.t0) % 6 + 6) % 6, dip = m.n.dips.find(([t, w]) => dt >= t && dt < t + w);
+    const T = TYPES.tape, now = ctx.currentTime, ph = H - PAD.t - PAD.b, r = m.reel || { lag: 0, held: false };
     const thin = (a, lw = 0.75) => { g.strokeStyle = alpha(col.fg, a); g.lineWidth = lw; };
-    const reel = (cx, pack, dir) => {
-      const ang = dir * pos * 0.9 / (pack / R);                    // turns faster as the pack gets smaller
-      thin(0.55); g.beginPath(); g.arc(cx, cy, R, 0, 7); g.stroke();
-      g.fillStyle = alpha(col.fg, 0.05); g.beginPath(); g.arc(cx, cy, pack, 0, 2 * Math.PI); g.moveTo(cx + R * 0.28, cy); g.arc(cx, cy, R * 0.28, 2 * Math.PI, 0, true); g.fill();
-      thin(0.1, 0.6); for (let r = R * 0.3; r < pack; r += 3) { g.beginPath(); g.arc(cx, cy, r, 0, 7); g.stroke(); }
-      thin(0.5); g.beginPath(); g.arc(cx, cy, pack, 0, 7); g.stroke();
-      // Wear: specks on the pack, seeded, turning with it.
-      const r = rng(cx | 0); g.fillStyle = alpha(col.fg, 0.5); for (let i = 0; i < 40 * wear; i++) { const a = r() * 7 + ang, rr = R * 0.32 + r() * (pack - R * 0.34); g.fillRect(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr, 1, 1); }
-      // Three windows in the flange and the hub spokes, turning.
-      for (let k = 0; k < 3; k++) { const a = ang + k * 2.094; thin(0.35); g.beginPath(); g.arc(cx + Math.cos(a) * R * 0.64, cy + Math.sin(a) * R * 0.64, R * 0.17, 0, 7); g.stroke();
-        thin(0.7); g.beginPath(); g.moveTo(cx + Math.cos(a + 1.05) * R * 0.1, cy + Math.sin(a + 1.05) * R * 0.1); g.lineTo(cx + Math.cos(a + 1.05) * R * 0.26, cy + Math.sin(a + 1.05) * R * 0.26); g.stroke(); }
-      thin(0.7); g.beginPath(); g.arc(cx, cy, R * 0.28, 0, 7); g.stroke(); g.beginPath(); g.arc(cx, cy, R * 0.07, 0, 7); g.stroke();
-    };
-    const pL = R * 0.9, pR = R * 0.58; reel(cxL, pL, 1); reel(cxR, pR, 1);
-    // The tape path: off the bottom of each pack, round two guides, across the head.
-    const by = cy + R + (H - PAD.b - cy - R) * 0.55, gL = cxL + R * 0.55, gR = cxR - R * 0.55, hx = (cxL + cxR) / 2;
-    const shiver = T.cents(Math.abs(T.speed(m, now))) * 0.25;
-    thin(0.4); for (const x of [gL, gR]) { g.beginPath(); g.arc(x, by, 3, 0, 7); g.stroke(); }
-    g.strokeStyle = alpha(col.fg, 0.5); g.strokeRect(hx - 7, by + 4, 14, 9);
-    thin(dip ? 0.25 : 0.85, 1); g.beginPath(); g.moveTo(cxL - pL * 0.15, cy + pL * 0.99); g.lineTo(gL - 3, by);
-    for (let i = 0; i <= 30; i++) { const x = gL + (gR - gL) * i / 30; g.lineTo(x, by + 3 - Math.sin(i * 1.7 + now * 50) * shiver * Math.sin(Math.PI * i / 30)); }
-    g.lineTo(cxR + pR * 0.15, cy + pR * 0.99); g.stroke();
-    if (dip) g.clearRect(hx - 20, by - 3, 40, 6);   // a dropout: the tape line breaks at the head
-    g.fillStyle = col.mu; g.font = '10px "Geist Mono", ui-monospace, monospace'; g.textAlign = 'center'; g.fillText('head', hx, by + 26);
-    // The pitch, drawn from the same sines as the sound: the last 3 s, newest on the right.
-    const x0 = fx(0.52), x1 = fx(1), mid = fy(0.5), span = 3, sc = ph * 0.42 / 25;   // 25 cents to the edge
-    thin(0.25); g.beginPath(); g.moveTo(x0, mid); g.lineTo(x1, mid); g.stroke();
+    // The pitch, right across: the last 3 s, newest on the right, from the same sines as the sound plus the
+    // hand on the reel. Two scales: the inner 60 % is cents (25 to its edge), where wow and flutter live; past
+    // that it is plain speed, so a hand slowing the tape glides down to 'stopped' at the bottom edge (and a
+    // little under it when the tape runs backwards), and spinning it forward climbs to 3x at the top.
+    const x0 = fx(0), x1 = fx(1), mid = fy(0.5), span = 3, half = ph * 0.46, lo = 2 ** (-25 / 1200), up = 2 ** (25 / 1200);
+    const yOf = sp => { const c = sp > 0 ? 1200 * Math.log2(sp) : -1e9;
+      const u = Math.abs(c) <= 25 ? 0.6 * c / 25 : sp < 1 ? -0.6 - 0.4 * Math.min(1.25, (lo - sp) / lo) : 0.6 + 0.4 * Math.min(1.1, (sp - up) / (3 - up));
+      return mid - u * half; };
+    const cy = c => yOf(2 ** (c / 1200));
     const pk = T.cents(T.wowPk(m.p) + T.flPk(m.p));
-    g.setLineDash([2, 4]); thin(0.3); for (const sg of [-1, 1]) { g.beginPath(); g.moveTo(x0, mid - sg * pk * sc); g.lineTo(x1, mid - sg * pk * sc); g.stroke(); } g.setLineDash([]);
-    thin(0.95, 1.1); g.beginPath();
-    for (let i = 0; i <= 600; i++) { const t = now - span + span * i / 600, y = mid - T.cents(T.speed(m, t)) * sc; i ? g.lineTo(x0 + (x1 - x0) * i / 600, y) : g.moveTo(x0, y); }
+    thin(0.18); g.beginPath(); g.moveTo(x0, mid); g.lineTo(x1, mid); g.stroke();
+    g.setLineDash([2, 4]); thin(0.26); for (const sg of [-1, 1]) { g.beginPath(); g.moveTo(x0, cy(sg * pk)); g.lineTo(x1, cy(sg * pk)); g.stroke(); } g.setLineDash([]);
+    // Dropouts: where the dip buffer pulled the sound down hard, the line breaks.
+    const deep = t => { const u = ((t - m.n.t0) % 6 + 6) % 6; const d = m.n.dips.find(([t0, w]) => u >= t0 && u < t0 + w); return d && d[2] * m.p.wear > 0.2; };
+    thin(0.95, 1.1); g.beginPath(); let pen = false;
+    for (let i = 0; i <= 600; i++) { const t = now - span + span * i / 600, sp = 1 + T.speed(m, t) + T.rsAt(m, t) - 1;
+      const x = x0 + (x1 - x0) * i / 600, y = yOf(sp);
+      if (deep(t)) { pen = false; continue; } pen ? g.lineTo(x, y) : g.moveTo(x, y); pen = true; }
     g.stroke(); g.lineWidth = 1;
-    g.fillStyle = col.mu; g.textAlign = 'left'; g.font = '10.5px "Geist Mono", ui-monospace, monospace';
-    g.fillText('+' + pk.toFixed(1) + ' ct', x0 + 4, mid - pk * sc - 6); g.textAlign = 'right'; g.fillText('3 s ago', x0 + 40, H - 12); g.fillText('now', x1, H - 12);
+    // Two reels over the line: a rim, the tape pack, the hub and one spoke line, turning with the tape. The
+    // full reel turns slower than the empty one (same tape, bigger circle). Inside a reel the line is knocked back.
+    const pos = T.moved(m, now) - r.lag, R = T.reelR();
+    for (const [k, cx] of T.reelX().entries()) {
+      const pack = k ? 0.36 : 0.5, ang = pos * T.K * 0.43 / pack, ry = mid, grabbed = r.held && r.which === k;
+      g.fillStyle = alpha(col.bg, 0.82); g.beginPath(); g.arc(cx, ry, R, 0, 7); g.fill();
+      thin(grabbed ? 1 : 0.62, grabbed ? 1.2 : 0.8); g.beginPath(); g.arc(cx, ry, R, 0, 7); g.stroke();
+      thin(0.5); g.beginPath(); g.arc(cx, ry, R * pack, 0, 7); g.stroke();
+      thin(0.62); g.beginPath(); g.arc(cx, ry, R * 0.12, 0, 7); g.stroke();
+      thin(0.28); g.beginPath(); for (const sg of [1, -1]) { const c = Math.cos(ang) * sg, sn = Math.sin(ang) * sg; g.moveTo(cx + c * R * pack, ry + sn * R * pack); g.lineTo(cx + c * R, ry + sn * R); } g.stroke();
+    }
+    // Where on the tape the head is, in hours, minutes, seconds and frames (25 a second). It runs back when you spin back.
+    const fr = Math.max(0, pos), tc = [fr / 3600, fr / 60 % 60, fr % 60, fr * 25 % 25].map(v => String(Math.floor(v)).padStart(2, '0')).join(':');
+    g.fillStyle = col.fg; g.font = '11px "Geist Mono", ui-monospace, monospace'; g.textAlign = 'left'; g.fillText(tc, x0, H - 12);
+    g.fillStyle = col.mu; g.font = '10.5px "Geist Mono", ui-monospace, monospace';
+    g.fillText('+' + pk.toFixed(1) + ' ct', x0 + 4, cy(pk) - 6); g.textAlign = 'right'; g.fillText('now', x1, H - 12);
     const [a, b] = handles(m); dot(a.x, a.y, 6); dot(b.x, b.y, 6);
     g.fillStyle = col.fg; g.font = '11px "Geist Mono", ui-monospace, monospace'; g.textAlign = 'left';
     g.fillText('wow', a.x + 14, a.y + 4); g.textAlign = 'right'; g.fillText('flutter', b.x - 14, b.y + 4);
@@ -1128,6 +1178,8 @@ function frame() {
   let lv = 0; if (mtap) { mtap.getFloatTimeDomainData(tbuf2); for (let i = 0; i < tbuf2.length; i += 2) lv = Math.max(lv, Math.abs(tbuf2[i])); }
   $('#lvl').style.width = Math.min(100, lv * 100) + '%';
   { const now = performance.now(); for (const m of allMods()) mini(m, now); }
+  // Tape reels keep turning (and spin back up after a hand) whether or not their picture is open.
+  { const t = ctx.currentTime, dt = Math.min(0.1, t - (frame.t ?? t)); frame.t = t; for (const m of allMods()) if (m.type === 'tape') TYPES.tape.tick(m, t, dt); }
   drawCables(Math.min(1, lv));
   if (sel && W) {
     g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
