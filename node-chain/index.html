@@ -134,6 +134,7 @@ button:focus-visible,.card:focus-visible{outline:2px solid var(--ring);outline-o
 .probe{position:absolute;width:0;height:0;overflow:hidden}
 @media (max-width:600px){.row{gap:40px}.card{width:148px}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+.card,#big,.row{-webkit-user-select:none;user-select:none;-webkit-user-drag:none;touch-action:none}
 </style>
 </head>
 <body>
@@ -437,7 +438,7 @@ function render() {
   for (const m of chain) { if (!m.el) cardEl(m); }
   const keep = new Set(chain.map(m => m.el));
   [...row.querySelectorAll('.card')].forEach(el => { if (!keep.has(el)) el.remove(); });
-  const add = $('#add'); for (const m of chain) row.insertBefore(m.el, add);
+  const add = $('#add'); for (let i = chain.length - 1, next = add; i >= 0; next = chain[i].el, i--) if (chain[i].el.nextSibling !== next) row.insertBefore(chain[i].el, next);
   for (const m of chain) { m.el.classList.toggle('sel', m === sel); m.el.classList.toggle('off', !m.on); m.el.querySelector('.sub').textContent = TYPES[m.type].sub(m.p); }
 }
 function remove(m) {
@@ -460,6 +461,7 @@ $('#menu').addEventListener('toggle', e => { if (e.newState !== 'open') return; 
 let drag = null;
 function startDrag(e, m, el) {
   if (e.button !== 0 || e.target.closest('button')) return;
+  e.preventDefault();
   if (!ctx) { ensureAudio(); return; }
   drag = { m, el, x0: e.clientX, dx: 0, moved: false, base: el.getBoundingClientRect().left, order: chain.map(c => c.id).join() };
   el.setPointerCapture(e.pointerId);
@@ -487,13 +489,14 @@ addEventListener('pointermove', e => {
   drag.el.style.translate = (drag.base + dx - nowSlot) + 'px -6px';
   void slotLeft;
 });
-addEventListener('pointerup', () => {
+const endDrag = () => {
   if (!drag) return; const { m, el, moved, order } = drag; drag = null;
   el.classList.remove('drag');
   if (moved) { const from = el.style.translate; el.style.translate = ''; el.animate([{ translate: from }, { translate: '0 0' }], { duration: 160, easing: 'ease-out' });
     if (chain.map(c => c.id).join() !== order) rewire(); }
   else { sel = m; render(); openPanel(); }
-});
+};
+addEventListener('pointerup', endDrag); addEventListener('pointercancel', endDrag);
 
 // Cables: a gentle S-curve from each port to the next, with dots that travel at a speed set by the level there.
 function cablePath(a, b) { const mx = (a.x + b.x) / 2; return `M${a.x},${a.y} C${mx},${a.y} ${mx},${b.y} ${b.x},${b.y}`; }
@@ -568,10 +571,12 @@ big.addEventListener('pointerdown', e => {
   if (!sel || !ctx) return; const r = big.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
   let best = null, bd = 28; for (const h of handles(sel)) { const d = Math.hypot(h.x - x, h.y - y); if (d < bd) { bd = d; best = h; } }
   if (!best) { const hs = handles(sel); if (hs.length === 1) best = hs[0]; }
-  if (best) { grab = hs => hs; grab.i = handles(sel).indexOf(best); big.setPointerCapture(e.pointerId); best.set(x, y); }
+  if (best) { e.preventDefault(); grab = { i: handles(sel).indexOf(best) }; try { big.setPointerCapture(e.pointerId); } catch {} best.set(x, y); }
 });
-big.addEventListener('pointermove', e => { if (!grab || !sel) return; const r = big.getBoundingClientRect(); handles(sel)[grab.i]?.set(e.clientX - r.left, e.clientY - r.top); });
-big.addEventListener('pointerup', () => { grab = null; });
+// Move and release are heard on the window, so a drag keeps going even if the browser drops the capture
+// or the pointer leaves the picture.
+addEventListener('pointermove', e => { if (!grab || !sel) return; const r = big.getBoundingClientRect(); handles(sel)[grab.i]?.set(clamp(e.clientX - r.left, 0, r.width), clamp(e.clientY - r.top, 0, r.height)); });
+addEventListener('pointerup', () => { grab = null; }); addEventListener('pointercancel', () => { grab = null; });
 big.addEventListener('pointermove', e => { if (!sel || grab || !ctx) return; const r = big.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
   big.style.cursor = handles(sel).some(h => Math.hypot(h.x - x, h.y - y) < 28) ? 'grab' : 'default'; });
 
