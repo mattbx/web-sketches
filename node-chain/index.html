@@ -134,6 +134,13 @@ button:focus-visible,.card:focus-visible{outline:2px solid var(--ring);outline-o
 .probe{position:absolute;width:0;height:0;overflow:hidden}
 @media (max-width:600px){.row{gap:40px}.card{width:148px}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+.splitblock{position:relative;z-index:1;display:flex;align-items:center;gap:clamp(24px,2.4vw,56px)}
+.splitblock.drag{z-index:5}
+.lanes{display:flex;flex-direction:column;gap:30px}
+.lane{position:relative;display:flex;align-items:center;gap:clamp(24px,2.4vw,56px);min-height:96px}
+.lane::before{content:attr(data-name);position:absolute;left:2px;top:-19px;font:400 10px "Geist Mono",ui-monospace,monospace;letter-spacing:.14em;text-transform:uppercase;color:var(--muted-fg)}
+.merge{position:relative;z-index:2;width:11px;height:11px;border-radius:50%;border:1.4px solid var(--fg);background:var(--bg)}
+.add.sm{width:30px;height:30px}.add.sm svg{width:13px;height:13px}
 .card,#big,.row{-webkit-user-select:none;user-select:none;-webkit-user-drag:none;touch-action:none}
 </style>
 </head>
@@ -158,7 +165,7 @@ button:focus-visible,.card:focus-visible{outline:2px solid var(--ring);outline-o
     <h2>why</h2>
     <p>a study in effect pictures: the dots you drag are the settings, before sits faint and after sits bright, and one line says it back in words.</p>
     <h2>try</h2>
-    <p>drag a card to move it in the chain. the dot on a card turns it off, + adds one. drag the dots in the big picture. drop in your own sound. space plays, b bypasses, delete removes.</p>
+    <p>drag a card to move it along its row. the dot on a card turns it off, + adds one. split sends the highs and lows through rows of their own; drag a card up or down to change rows. drag the dots in the big picture. drop in your own sound. space plays, b bypasses, delete removes.</p>
   </div>
 
   <section class="patch" id="patch" aria-label="Effect chain">
@@ -170,7 +177,7 @@ button:focus-visible,.card:focus-visible{outline:2px solid var(--ring);outline-o
       <div class="pill" id="pout"><span class="port l"></span>OUT</div>
     </div>
   </section>
-  <div id="menu" popover><span class="cap">add after the last card</span><ul id="menuList"></ul></div>
+  <div id="menu" popover><span class="cap" id="menuCap">add after the last card</span><ul id="menuList"></ul></div>
 
   <section class="panel" id="panel">
     <div class="head"><span class="title" id="ptitle"></span><span class="cap" id="psub"></span></div>
@@ -208,6 +215,8 @@ const pct = u => Math.round(u * 100) + ' %';
 // Seeded random, so a reverb tail is the same on every load (mulberry32).
 const rng = seed => () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 
+let beatZero = 0;   // audio time of the loop's first beat; pump locks to it
+const PLUS = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>';
 const TYPES = {
   drive: {
     name: 'Drive', desc: 'soft clip, warm to hard',
@@ -330,6 +339,92 @@ const TYPES = {
     sub: function (p) { return ms(this.T(p)) + ' · ' + pct(p.mix); },
     say: function (p) { return `the lows ring for ${ms(this.T(p))}, the highs are gone after ${ms(this.Th(p))}`; },
     legend: 'bold line = the tail is gone', key: 'drag the low and high ends'
+  },
+  split: {
+    name: 'Split', desc: 'highs and lows, a chain each',
+    p: { freq: 0.45, lo: 0.75, hi: 0.75 },
+    rail: { key: 'freq', label: 'cross', hint: 'where low ends and high begins' },
+    f: p => logMap(p.freq, 80, 8000),
+    G: v => (v / 0.75) ** 2,                            // 0.75 is unity, 1 is +5 dB
+    // A Linkwitz-Riley crossover: two Butterworth low-passes in a row for the lows, two high-passes for
+    // the highs. Each band is -6 dB at the cross and the two add back up to flat, so with empty lanes the
+    // split only shifts phase. Web Audio's Q is in dB here: Butterworth's 0.7071 is -3.01 dB.
+    build(ctx, m) {
+      const mk = t => { const b = ctx.createBiquadFilter(); b.type = t; b.Q.value = 20 * Math.log10(Math.SQRT1_2); return b; };
+      const l1 = mk('lowpass'), l2 = mk('lowpass'), h1 = mk('highpass'), h2 = mk('highpass'), loG = ctx.createGain(), hiG = ctx.createGain();
+      m.inp.connect(l1).connect(l2); m.inp.connect(h1).connect(h2); loG.connect(m.wet); hiG.connect(m.wet);
+      m.n = { l1, l2, h1, h2, lo: l2, hi: h2, loG, hiG }; m.lanes = { hi: [], lo: [] };
+    },
+    apply(m, t) {
+      const f = this.f(m.p); for (const b of [m.n.l1, m.n.l2, m.n.h1, m.n.h2]) b.frequency.setTargetAtTime(f, t, 0.02);
+      m.n.loG.gain.setTargetAtTime(this.G(m.p.lo), t, 0.02); m.n.hiG.gain.setTargetAtTime(this.G(m.p.hi), t, 0.02);
+    },
+    sub: function (p) { return hz(this.f(p)) + ' cross'; },
+    say: function (p, m) { const names = l => l && l.length ? l.map(x => TYPES[x.type].name.toLowerCase()).join(', ') : 'nothing'; return `below ${hz(this.f(p))} goes through ${names(m && m.lanes.lo)}, above through ${names(m && m.lanes.hi)}`; },
+    legend: 'faint: in   lines: the two bands', key: 'drag the cross and the levels'
+  },
+  half: {
+    name: 'Half', desc: 'half speed, an octave down',
+    p: { size: 0.75, mix: 1 },
+    rail: { key: 'mix', label: 'mix', hint: 'how much of the slowed sound you hear' },
+    P: p => logMap(p.size, 0.08, 1.3),                 // one output piece, s; it plays the first half of its own span
+    build(ctx, m) {
+      const dA = ctx.createDelay(1), dB = ctx.createDelay(1), gA = ctx.createGain(), gB = ctx.createGain(), wet = ctx.createGain(), dry = ctx.createGain();
+      dA.delayTime.value = 0; dB.delayTime.value = 0; gA.gain.value = 0; gB.gain.value = 0; dry.gain.value = 0;
+      m.inp.connect(dA).connect(gA).connect(wet); m.inp.connect(dB).connect(gB).connect(wet); wet.connect(m.wet); m.inp.connect(dry).connect(m.wet);
+      m.n = { dA, dB, gA, gB, wet, dry, key: '', srcs: [], t0: 0 };
+    },
+    apply(m, t) {
+      m.n.wet.gain.setTargetAtTime(m.p.mix, t, 0.02); m.n.dry.gain.setTargetAtTime(1 - m.p.mix, t, 0.02);
+      const P = this.P(m.p), key = P.toFixed(3); if (key === m.n.key) return; m.n.key = key;
+      clearTimeout(m.n.timer);
+      if (m.ctx instanceof OfflineAudioContext) this.restart(m, P); else m.n.timer = setTimeout(() => this.restart(m, P), 90);
+    },
+    // Two read heads, half a piece apart. Each one's delay grows from 0 to P/2 over P seconds, so it reads
+    // the input at half speed (an octave down), then jumps back. A sin^2 fade on each hides the jump, and
+    // the two fades always add up to one. Looping buffers drive the delay times and fades directly, so the
+    // timing is sample exact and needs no timer.
+    restart(m, P) {
+      const ctx = m.ctx, sr = ctx.sampleRate, n = Math.max(2, Math.round(P * sr));
+      const ramp = ctx.createBuffer(1, n, sr), win = ctx.createBuffer(1, n, sr), r = ramp.getChannelData(0), w = win.getChannelData(0);
+      for (let i = 0; i < n; i++) { r[i] = 0.5 * i / sr; w[i] = Math.sin(Math.PI * i / n) ** 2; }
+      const t0 = ctx instanceof OfflineAudioContext ? 0 : ctx.currentTime + 0.02;
+      for (const s of m.n.srcs) { try { s.stop(t0); } catch {} }
+      m.n.srcs = []; m.n.t0 = t0; m.n.P = P;
+      for (const [d, gn, off] of [[m.n.dA, m.n.gA, 0], [m.n.dB, m.n.gB, P / 2]])
+        for (const [buf, param] of [[ramp, d.delayTime], [win, gn.gain]]) { const s = ctx.createBufferSource(); s.buffer = buf; s.loop = true; s.connect(param); s.start(t0, off); m.n.srcs.push(s); }
+    },
+    sub: function (p) { return ms(this.P(p)) + ' pieces'; },
+    say: function (p) { const P = this.P(p); return `each ${ms(P / 2)} slice is stretched over ${ms(P)}, an octave down, and the next ${ms(P / 2)} is skipped`; },
+    legend: 'top: in   bottom: out, twice as long', key: 'drag the piece size'
+  },
+  pump: {
+    name: 'Pump', desc: 'ducks on every beat',
+    p: { depth: 0.7, rel: 0.45 },
+    rail: { key: 'depth', label: 'depth', hint: 'how far the volume drops on the beat' },
+    k: p => logMap(p.rel, 0.35, 5),                    // curve: gain = 1 - depth x (1 - phase)^k, higher k = quicker back
+    build(ctx, m) {
+      const vca = ctx.createGain(), dg = ctx.createGain(); vca.gain.value = 1;
+      dg.connect(vca.gain); m.inp.connect(vca).connect(m.wet); m.n = { vca, dg, src: null, key: '' };
+    },
+    apply(m, t) {
+      m.n.dg.gain.setTargetAtTime(-m.p.depth, t, 0.02);
+      const key = this.k(m.p).toFixed(2); if (key === m.n.key) return; m.n.key = key;
+      clearTimeout(m.n.timer);
+      if (m.ctx instanceof OfflineAudioContext) this.restart(m); else m.n.timer = setTimeout(() => this.restart(m), 60);
+    },
+    // One beat of the duck shape, looped, locked to the loop's beat clock.
+    restart(m) {
+      const ctx = m.ctx, sr = ctx.sampleRate, n = Math.round(BEAT * sr), k = this.k(m.p), b = ctx.createBuffer(1, n, sr), d = b.getChannelData(0);
+      for (let i = 0; i < n; i++) d[i] = (1 - i / n) ** k;
+      const off = ctx instanceof OfflineAudioContext, t0 = off ? 0 : ctx.currentTime + 0.02, ph = off ? 0 : (((t0 - beatZero) % BEAT) + BEAT) % BEAT;
+      if (m.n.src) { try { m.n.src.stop(t0); } catch {} }
+      const s = ctx.createBufferSource(); s.buffer = b; s.loop = true; s.connect(m.n.dg); s.start(t0, ph); m.n.src = s;
+    },
+    sub: p => '-' + Math.round(p.depth * 100) + ' %',
+    back: function (p) { return BEAT * (1 - (0.1 / Math.max(0.1, p.depth)) ** (1 / this.k(p))); },   // time to within 10 % of full
+    say: function (p) { return p.depth < 0.05 ? 'barely moving' : `drops ${Math.round(p.depth * 100)} % on every beat and is back in ${ms(this.back(p))}`; },
+    legend: 'one bar of volume', key: 'drag the dip and the swell'
   }
 };
 
@@ -352,9 +447,18 @@ function setOn(m, on, now) {
 }
 // Wire source -> modules in order -> dest. Used live and offline.
 function wire(src, mods, dest) {
-  src.disconnect(); for (const m of mods) m.out.disconnect();
-  let at = src; for (const m of mods) { at.connect(m.inp); at = m.out; m.out.connect(m.tap); } at.connect(dest);
+  src.disconnect(); let at = src;
+  for (const m of mods) {
+    m.out.disconnect(); at.connect(m.inp); at = m.out; m.out.connect(m.tap);
+    if (m.type === 'split') { wire(m.n.lo, m.lanes.lo, m.n.loG); wire(m.n.hi, m.lanes.hi, m.n.hiG); }
+  }
+  at.connect(dest);
 }
+// The chain is a list; a split card holds two more lists (its lanes). These walk all of it.
+const lanesOf = m => m.type === 'split' && m.lanes ? [m.lanes.hi, m.lanes.lo] : [];
+function allMods(list = chain, out = []) { for (const m of list) { out.push(m); for (const l of lanesOf(m)) allMods(l, out); } return out; }
+function listOf(m, list = chain) { if (list.includes(m)) return list; for (const x of list) for (const l of lanesOf(x)) { const r = listOf(m, l); if (r) return r; } return null; }
+const ser = list => list.map(m => ({ type: m.type, p: m.p, on: m.on, ...(m.type === 'split' ? { lanes: { hi: ser(m.lanes.hi), lo: ser(m.lanes.lo) } } : {}) }));
 
 /* ================= The built-in loop =================
    Made in the page, no samples: 92 BPM, one bar of kick, snare, hats, a two-chord pad and a bass. */
@@ -379,11 +483,13 @@ function scheduleBar(ctx, out, t0, noise) {
 /* ================= Live state ================= */
 const store = (() => { try { return JSON.parse(localStorage.getItem('node-chain') || '{}'); } catch { return {}; } })();
 const st = { pal: ['graphite', 'slate', 'pine', 'bone'].includes(store.pal) ? store.pal : 'graphite' };
-const save = () => { try { localStorage.setItem('node-chain', JSON.stringify({ pal: st.pal, chain: chain.map(m => ({ type: m.type, p: m.p, on: m.on })) })); } catch {} };
+const save = () => { try { localStorage.setItem('node-chain', JSON.stringify({ v: 2, pal: st.pal, chain: ser(chain) })); } catch {} };
 
 let ctx = null, srcBus, chainIn, chainOut, master, mtap, playing = false, timer = 0, nextBar = 0, noise, fileBuf = null, fileNode = null, source = 'loop';
 let chain = [], sel = null;
-const DEFAULT = [{ type: 'drive' }, { type: 'filter' }, { type: 'echo' }, { type: 'reverb' }];
+const DEFAULT = [{ type: 'split', lanes: { hi: [{ type: 'echo' }], lo: [{ type: 'half' }] } }, { type: 'pump' }, { type: 'reverb' }];
+// Saved chains from before the split (no v: 2) are dropped for the new default, so the split shows.
+const savedChain = () => store.v === 2 && Array.isArray(store.chain) && store.chain.length ? store.chain : DEFAULT;
 
 function ensureAudio() {
   if (ctx) return;
@@ -393,10 +499,13 @@ function ensureAudio() {
   mtap = ctx.createAnalyser(); mtap.fftSize = 2048;
   srcBus.connect(chainIn); chainOut.connect(master).connect(lim).connect(mtap); lim.connect(ctx.destination);
   noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate); { const r = rng(5), d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = r() * 2 - 1; }
-  const saved = Array.isArray(store.chain) && store.chain.length ? store.chain.filter(c => TYPES[c.type]) : DEFAULT;
-  chain = saved.map(c => { const m = makeModule(ctx, c.type, c.p); if (c.on === false) setOn(m, false); return m; });
+  const build = (list, inLane) => list.filter(c => TYPES[c.type] && !(inLane && c.type === 'split')).map(c => {
+    const m = makeModule(ctx, c.type, c.p); if (c.on === false) setOn(m, false);
+    if (c.type === 'split') m.lanes = { hi: build(c.lanes?.hi || [], true), lo: build(c.lanes?.lo || [], true) };
+    return m; });
+  chain = build(savedChain(), false);
   wire(chainIn, chain, chainOut);
-  sel = chain[1] || chain[0] || null;
+  sel = chain[0] || null;
   render(); openPanel();
 }
 // Rewire behind a 15 ms dip so a reorder never clicks.
@@ -413,9 +522,10 @@ function startFile() { stopFile(); if (!fileBuf) return; fileNode = ctx.createBu
 function stopFile() { if (fileNode) { try { fileNode.stop(); } catch {} fileNode.disconnect(); fileNode = null; } }
 async function play(on) {
   ensureAudio(); playing = on;
-  if (on) { await ctx.resume(); nextBar = ctx.currentTime + 0.05; tick(); timer = setInterval(tick, 50); if (source === 'file') startFile(); }
+  if (on) { await ctx.resume(); nextBar = ctx.currentTime + 0.05; beatZero = nextBar; for (const m of allMods()) if (m.type === 'pump') TYPES.pump.restart(m); tick(); timer = setInterval(tick, 50); if (source === 'file') startFile(); }
   else { clearInterval(timer); stopFile(); srcBus.gain.setTargetAtTime(0, ctx.currentTime, 0.02); setTimeout(() => { srcBus.disconnect(); srcBus = ctx.createGain(); srcBus.connect(chainIn); }, 120); }
-  $('#ico-play').toggleAttribute('hidden', on); $('#ico-pause').toggleAttribute('hidden', !on);   // svg has no .hidden property $('#play').setAttribute('aria-label', on ? 'Pause' : 'Play');
+  $('#ico-play').toggleAttribute('hidden', on); $('#ico-pause').toggleAttribute('hidden', !on);   // svg has no .hidden property
+  $('#play').setAttribute('aria-label', on ? 'Pause' : 'Play');
 }
 
 /* ================= The patch view ================= */
@@ -434,66 +544,110 @@ function cardEl(m) {
   m.el = el; m.mini = el.querySelector('canvas');
   return el;
 }
+// A split card sits in a block with its two lanes (each a row with its own +) and the dot where they meet.
+const nodeOf = m => m.block || m.el;
+let menuFor = null;
+function blockEl(m) {
+  const b = document.createElement('div'); b.className = 'splitblock';
+  b.innerHTML = '<div class="lanes"><div class="lane" data-name="high"></div><div class="lane" data-name="low"></div></div><span class="merge"></span>';
+  b.prepend(m.el); m.block = b; m.merge = b.querySelector('.merge');
+  const [hi, lo] = b.querySelectorAll('.lane'); m.laneEls = { hi, lo }; m.laneAdd = {};
+  for (const k of ['hi', 'lo']) {
+    const a = document.createElement('button'); a.className = 'add sm'; a.innerHTML = PLUS; a.setAttribute('popovertarget', 'menu');
+    a.setAttribute('aria-label', k === 'hi' ? 'Add to the high lane' : 'Add to the low lane');
+    a.addEventListener('click', () => { menuFor = { list: m.lanes[k], btn: a, cap: k === 'hi' ? 'add to the high lane' : 'add to the low lane' }; });
+    m.laneEls[k].append(a); m.laneAdd[k] = a;
+  }
+}
+function placeRow(box, list, addBtn) {
+  for (const m of list) { if (!m.el) cardEl(m); if (m.type === 'split' && !m.block) blockEl(m); }
+  const keep = new Set(list.map(nodeOf));
+  [...box.children].forEach(el => { if ((el.classList.contains('card') || el.classList.contains('splitblock')) && !keep.has(el)) el.remove(); });
+  for (let i = list.length - 1, next = addBtn; i >= 0; next = nodeOf(list[i]), i--) { const el = nodeOf(list[i]); if (el.nextSibling !== next || el.parentNode !== box) box.insertBefore(el, next); }
+  for (const m of list) if (m.type === 'split') for (const k of ['hi', 'lo']) placeRow(m.laneEls[k], m.lanes[k], m.laneAdd[k]);
+}
 function render() {
-  for (const m of chain) { if (!m.el) cardEl(m); }
-  const keep = new Set(chain.map(m => m.el));
-  [...row.querySelectorAll('.card')].forEach(el => { if (!keep.has(el)) el.remove(); });
-  const add = $('#add'); for (let i = chain.length - 1, next = add; i >= 0; next = chain[i].el, i--) if (chain[i].el.nextSibling !== next) row.insertBefore(chain[i].el, next);
-  for (const m of chain) { m.el.classList.toggle('sel', m === sel); m.el.classList.toggle('off', !m.on); m.el.querySelector('.sub').textContent = TYPES[m.type].sub(m.p); }
+  placeRow(row, chain, $('#add'));
+  for (const m of allMods()) { m.el.classList.toggle('sel', m === sel); m.el.classList.toggle('off', !m.on); m.el.querySelector('.sub').textContent = TYPES[m.type].sub(m.p); }
+}
+function kill(m) {
+  try { m.out.disconnect(); m.n.osc?.stop(); m.n.src?.stop(); (m.n.srcs || []).forEach(s => s.stop()); } catch {}
+  for (const l of lanesOf(m)) l.forEach(kill);
 }
 function remove(m) {
-  const i = chain.indexOf(m); if (i < 0) return;
-  chain.splice(i, 1); m.el.remove(); rewire();
-  setTimeout(() => { try { m.out.disconnect(); m.n.osc?.stop(); } catch {} }, 60);
-  if (sel === m) sel = chain[Math.min(i, chain.length - 1)] || null;
+  const list = listOf(m); if (!list) return; const i = list.indexOf(m);
+  list.splice(i, 1); nodeOf(m).remove(); rewire();
+  setTimeout(() => kill(m), 60);
+  if (sel === m || (m.type === 'split' && allMods(lanesOf(m).flat()).includes(sel))) sel = list[Math.min(i, list.length - 1)] || chain[0] || null;
   render(); openPanel();
 }
-function addType(type) {
-  ensureAudio(); const m = makeModule(ctx, type); chain.push(m); sel = m; render(); rewire(); openPanel();
+function addType(type, list = chain) {
+  if (!ctx) { ensureAudio(); return; }
+  const m = makeModule(ctx, type); list.push(m); sel = m; render(); rewire(); openPanel();
 }
-$('#menuList').innerHTML = Object.entries(TYPES).map(([k, T]) => `<li><button data-t="${k}">${T.name}<span>${T.desc}</span></button></li>`).join('');
-$('#menuList').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; $('#menu').hidePopover(); addType(b.dataset.t); });
-$('#menu').addEventListener('toggle', e => { if (e.newState !== 'open') return; const r = $('#add').getBoundingClientRect(), w = $('#menu').offsetWidth;
+// One menu for every +. Split only goes in the main row, once (no split inside a split).
+$('#add').addEventListener('click', () => { menuFor = { list: chain, btn: $('#add'), cap: 'add after the last card' }; });
+$('#menuList').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; $('#menu').hidePopover(); addType(b.dataset.t, menuFor ? menuFor.list : chain); });
+$('#menu').addEventListener('toggle', e => {
+  if (e.newState !== 'open') return;
+  if (!ctx) { $('#menu').hidePopover(); ensureAudio(); return; }
+  const f = menuFor || { list: chain, btn: $('#add'), cap: 'add after the last card' };
+  const ok = k => k !== 'split' || (f.list === chain && !chain.some(m => m.type === 'split'));
+  $('#menuCap').textContent = f.cap;
+  $('#menuList').innerHTML = Object.entries(TYPES).filter(([k]) => ok(k)).map(([k, T]) => `<li><button data-t="${k}">${T.name}<span>${T.desc}</span></button></li>`).join('');
+  const r = f.btn.getBoundingClientRect(), w = $('#menu').offsetWidth;
   $('#menu').style.left = clamp(r.left + r.width / 2 - w / 2, 16, innerWidth - w - 16) + 'px'; $('#menu').style.top = (r.bottom + 12) + 'px'; });
 
-// Drag to reorder. The card follows the pointer; when its centre passes a neighbour's, the two swap
-// places in the list (the others slide over, FLIP-animated). Audio rewires once, on drop.
+// Drag to reorder. The card follows the pointer; when it passes a neighbour, the two swap
+// places in the list (the others slide over, FLIP-animated). A card in a split's lane can also be dragged
+// up or down into the other lane. Audio rewires once, on drop.
 let drag = null;
+const splitOf = m => allMods().find(s => s.type === 'split' && (s.lanes.hi.includes(m) || s.lanes.lo.includes(m)));
 function startDrag(e, m, el) {
   if (e.button !== 0 || e.target.closest('button')) return;
   e.preventDefault();
   if (!ctx) { ensureAudio(); return; }
-  drag = { m, el, x0: e.clientX, dx: 0, moved: false, base: el.getBoundingClientRect().left, order: chain.map(c => c.id).join() };
+  const list = listOf(m); if (!list) return; const box = nodeOf(m), r = box.getBoundingClientRect();
+  drag = { m, el: box, list, x0: e.clientX, y0: e.clientY, moved: false, crossed: false, base: r.left, baseTop: r.top, tx: 0, ty: 0, order: list.map(c => c.id).join() };
   el.setPointerCapture(e.pointerId);
 }
 addEventListener('pointermove', e => {
   if (!drag) return;
-  const dx = e.clientX - drag.x0;
-  if (!drag.moved && Math.abs(dx) < 5) return;
+  const dx = e.clientX - drag.x0, dy = e.clientY - drag.y0;
+  if (!drag.moved && Math.hypot(dx, dy) < 5) return;
   drag.moved = true; drag.el.classList.add('drag');
-  const slotLeft = drag.el.getBoundingClientRect().left - (parseFloat(drag.el.style.translate) || 0);
-  const cx = drag.base + dx + drag.el.offsetWidth / 2;
-  const i = chain.indexOf(drag.m);
+  // A swap happens when the card's leading edge passes the neighbour's centre. Edges, not centres, so a
+  // wide split block moves as easily as a card.
+  const left = drag.base + dx, right = left + drag.el.offsetWidth, cx = (left + right) / 2;
+  let L = drag.list; const i = L.indexOf(drag.m);
   for (const [j, dir] of [[i - 1, -1], [i + 1, 1]]) {
-    const o = chain[j]; if (!o) continue;
-    const r = o.el.getBoundingClientRect(), oc = r.left + r.width / 2;
-    if ((dir < 0 && cx < oc) || (dir > 0 && cx > oc)) {
-      const before = new Map(chain.map(c => [c, c.el.getBoundingClientRect().left]));
-      chain.splice(i, 1); chain.splice(j, 0, drag.m); render();
-      for (const c of chain) if (c !== drag.m) { const d = before.get(c) - c.el.getBoundingClientRect().left;
-        if (d) c.el.animate([{ translate: d + 'px 0' }, { translate: '0 0' }], { duration: 180, easing: 'cubic-bezier(.2,.7,.2,1)' }); }
+    const o = L[j]; if (!o) continue;
+    const r = nodeOf(o).getBoundingClientRect(), oc = r.left + r.width / 2;
+    if ((dir < 0 && left < oc) || (dir > 0 && right > oc)) {
+      const before = new Map(L.map(c => [c, nodeOf(c).getBoundingClientRect().left]));
+      L.splice(i, 1); L.splice(j, 0, drag.m); render();
+      for (const c of L) if (c !== drag.m) { const d = before.get(c) - nodeOf(c).getBoundingClientRect().left;
+        if (d) nodeOf(c).animate([{ translate: d + 'px 0' }, { translate: '0 0' }], { duration: 180, easing: 'cubic-bezier(.2,.7,.2,1)' }); }
       break;
     }
   }
-  const nowSlot = drag.el.getBoundingClientRect().left - (parseFloat(drag.el.style.translate) || 0);
-  drag.el.style.translate = (drag.base + dx - nowSlot) + 'px -6px';
-  void slotLeft;
+  // Into the other lane: when the pointer is over it, the card moves there, slotted in by its x.
+  const sp = splitOf(drag.m);
+  if (sp) for (const k of ['hi', 'lo']) { const T = sp.lanes[k]; if (T === drag.list) continue;
+    const r = sp.laneEls[k].getBoundingClientRect(); if (e.clientY < r.top || e.clientY > r.bottom) continue;
+    drag.list.splice(drag.list.indexOf(drag.m), 1);
+    const at = T.filter(c => { const q = nodeOf(c).getBoundingClientRect(); return q.left + q.width / 2 < cx; }).length;
+    T.splice(at, 0, drag.m); drag.list = T; drag.crossed = true; render(); }
+  // Follow the pointer from wherever the card's slot now is (lane cards move freely; main-row cards only sideways).
+  const r = drag.el.getBoundingClientRect(), slotL = r.left - drag.tx, slotT = r.top - drag.ty;
+  drag.tx = drag.base + dx - slotL; drag.ty = sp ? drag.baseTop + dy - slotT : -6;
+  drag.el.style.translate = `${drag.tx}px ${drag.ty}px`;
 });
 const endDrag = () => {
-  if (!drag) return; const { m, el, moved, order } = drag; drag = null;
+  if (!drag) return; const drag0 = drag, { m, el, moved, order } = drag; drag = null;
   el.classList.remove('drag');
   if (moved) { const from = el.style.translate; el.style.translate = ''; el.animate([{ translate: from }, { translate: '0 0' }], { duration: 160, easing: 'ease-out' });
-    if (chain.map(c => c.id).join() !== order) rewire(); }
+    if (drag0.crossed || drag0.list.map(c => c.id).join() !== order) { rewire(); saveSoon(); } }
   else { sel = m; render(); openPanel(); }
 };
 addEventListener('pointerup', endDrag); addEventListener('pointercancel', endDrag);
@@ -503,13 +657,22 @@ function cablePath(a, b) { const mx = (a.x + b.x) / 2; return `M${a.x},${a.y} C$
 let flow = 0;
 function drawCables(level) {
   const base = row.getBoundingClientRect(), pt = (el, side) => { const r = el.getBoundingClientRect(); return { x: (side ? r.right : r.left) - base.left, y: r.top + r.height / 2 - base.top }; };
-  const nodes = [$('#pin'), ...chain.map(m => m.el), $('#pout')];
   let html = '';
   flow -= 0.4 + level * 6;
-  for (let i = 0; i < nodes.length - 1; i++) {
-    const a = pt(nodes[i], 1), b = pt(nodes[i + 1], 0), d = cablePath(a, b), lv = i === 0 ? 1 : (chain[i - 1].lvl || 0);
-    html += `<path d="${d}"/><path class="flow" d="${d}" style="stroke-dashoffset:${flow};opacity:${(0.15 + lv * 0.85).toFixed(2)}"/>`;
-  }
+  const edge = (a, b, lv) => { const d = cablePath(a, b); html += `<path d="${d}"/><path class="flow" d="${d}" style="stroke-dashoffset:${flow};opacity:${(0.15 + lv * 0.85).toFixed(2)}"/>`; };
+  // Walk a row: each card's right port to the next card's left. A split fans out to both lanes and back in at its dot.
+  const walk = (list, p, lv) => {
+    for (const m of list) {
+      edge(p, pt(m.el, 0), lv); p = pt(m.el, 1); lv = m.lvl || 0;
+      if (m.type === 'split' && m.merge) {
+        const mg = pt(m.merge, 0);
+        for (const l of lanesOf(m)) { const [q, qv] = walk(l, p, lv); edge(q, mg, qv); }
+        p = pt(m.merge, 1);
+      }
+    }
+    return [p, lv];
+  };
+  const [end, elv] = walk(chain, pt($('#pin'), 1), 1); edge(end, pt($('#pout'), 0), elv);
   cables.innerHTML = html;
   cables.setAttribute('width', row.scrollWidth); cables.setAttribute('height', row.scrollHeight);
 }
@@ -532,14 +695,14 @@ function openPanel() {
 function railSync() {
   const m = sel; if (!m) return; const T = TYPES[m.type], v = m.p[T.rail.key];
   const r = $('#rail'); r.value = v; r.style.setProperty('--p', v * 100 + '%');
-  $('#rhint').innerHTML = `${T.rail.hint}<b>${railValue(m)}</b>`; $('#say').textContent = T.say(m.p);
+  $('#rhint').innerHTML = `${T.rail.hint}<b>${railValue(m)}</b>`; $('#say').textContent = T.say(m.p, m);
   m.el && (m.el.querySelector('.sub').textContent = T.sub(m.p));
 }
 function railValue(m) {
   const T = TYPES[m.type], p = m.p;
   switch (m.type) {
     case 'drive': return hz(T.toneHz(p)); case 'filter': return '+' + T.Q(p).toFixed(1) + ' dB'; case 'echo': return hz(T.toneHz(p));
-    case 'ring': return pct(p.depth); default: return pct(p.mix);
+    case 'ring': return pct(p.depth); case 'split': return hz(T.f(p)); case 'pump': return pct(p.depth); default: return pct(p.mix);
   }
 }
 function setP(m, k, v) { m.p[k] = clamp(v); TYPES[m.type].apply(m, m.ctx.currentTime); railSync(); saveSoon(); }
@@ -563,6 +726,15 @@ function handles(m) {
     case 'reverb': { const span = 10;
       return [{ x: fx(Math.min(1, T.T(p) / span)), y: fy(0), set: (x) => setP(m, 'decay', logInv(clamp(ux(x) * span, 0.3, 9), 0.3, 9)) },
               { x: fx(Math.min(1, T.Th(p) / span)), y: fy(1), set: (x) => setP(m, 'damp', logInv(clamp(ux(x) * span / T.T(p), 0.08, 1), 0.08, 1)) }]; }
+    case 'split': { const fc = T.f(p), lx = f => fx(logInv(clamp(f, 20, 20000), 20, 20000));
+      const lvl = k => ({ y: fy(clamp(0.62 + 20 * Math.log10(Math.max(1e-4, T.G(p[k]))) / 60)), set: (x, y) => setP(m, k, 0.75 * 10 ** ((uy(y) - 0.62) * 60 / 40)) });
+      return [{ x: lx(fc), y: fy(0.12), set: (x) => setP(m, 'freq', logInv(clamp(logMap(ux(x), 20, 20000), 80, 8000), 80, 8000)) },
+              { x: lx(fc / 4), ...lvl('lo') }, { x: lx(fc * 4), ...lvl('hi') }]; }
+    case 'half': { const span = HALF_SPAN;
+      return [{ x: fx(T.P(p) / span), y: H - PAD.b, set: (x) => setP(m, 'size', logInv(clamp(ux(x) * span, 0.08, 1.3), 0.08, 1.3)) }]; }
+    case 'pump': { const k = T.k(p), ph = 1 - 0.5 ** (1 / k), top = 0.85;
+      return [{ x: fx(0), y: fy((1 - p.depth) * top), set: (x, y) => setP(m, 'depth', 1 - uy(y) / top) },
+              { x: fx(ph / 4), y: fy((1 - p.depth * 0.5) * top), set: (x) => { const f = clamp(ux(x) * 4, 0.01, 0.95); setP(m, 'rel', logInv(clamp(Math.log(0.5) / Math.log(1 - f), 0.35, 5), 0.35, 5)); } }]; }
   }
   return [];
 }
@@ -606,7 +778,77 @@ function dot(x, y, r = 7) {
 }
 function peakOf(an) { an.getFloatTimeDomainData(tbuf); let p = 0; for (let i = 0; i < tbuf.length; i += 2) p = Math.max(p, Math.abs(tbuf[i])); return p; }
 
+const HALF_SPAN = 2.6;   // seconds of history the half-speed picture shows
 const PICS = {
+  split(m) {
+    axisF(); const T = TYPES.split, fc = T.f(m.p), lx = f => fx(logInv(f, 20, 20000));
+    spectrumPath(m.preTap, true, 1, 0.45); spectrumPath(m.tap, false, 1.5, 1);
+    // The two bands, from the maths: an LR4 band is a Butterworth squared, so |LP| = 1 / (1 + (f/fc)^4)
+    // and |HP| = (f/fc)^4 / (1 + (f/fc)^4). Both are -6 dB (one half) at the cross.
+    const curve = (fn, gain, dash) => { g.beginPath(); for (let i = 0; i <= 200; i++) { const f = logMap(i / 200, 20, 20000), r = (f / fc) ** 4, a = fn(r) * gain;
+      const y = fy(clamp(0.62 + 20 * Math.log10(Math.max(1e-6, a)) / 60)), x = fx(i / 200); i ? g.lineTo(x, y) : g.moveTo(x, y); }
+      g.setLineDash(dash); g.strokeStyle = alpha(col.fg, 0.7); g.lineWidth = 1.3; g.stroke(); g.setLineDash([]); g.lineWidth = 1; };
+    curve(r => 1 / (1 + r), T.G(m.p.lo), []); curve(r => r / (1 + r), T.G(m.p.hi), [5, 3]);
+    const [c, lo, hi] = handles(m);
+    g.strokeStyle = alpha(col.fg, 0.3); g.setLineDash([2, 4]); g.beginPath(); g.moveTo(c.x, PAD.t); g.lineTo(c.x, H - PAD.b); g.stroke(); g.setLineDash([]);
+    dot(c.x, c.y); dot(lo.x, lo.y, 6); dot(hi.x, hi.y, 6);
+    g.font = '11px "Geist Mono", ui-monospace, monospace'; g.fillStyle = col.fg; g.textAlign = 'left'; g.fillText(hz(fc), c.x + 16, c.y + 4);
+    const names = l => l.length ? l.map(x => TYPES[x.type].name.toLowerCase()).join(' > ') : 'dry';
+    g.fillStyle = col.mu; g.font = '10.5px "Geist Mono", ui-monospace, monospace';
+    g.textAlign = 'center'; g.fillText('low: ' + names(m.lanes.lo), lo.x, lo.y - 16); g.fillText('high: ' + names(m.lanes.hi), hi.x, hi.y - 16);
+  },
+  half(m) {
+    const T = TYPES.half, span = HALF_SPAN, now = ctx.currentTime, P = m.n.P || T.P(m.p), t0 = m.n.t0 || 0;
+    // Level history: input on top, output below, scrolling left.
+    const tr = hist.get(m) || []; tr.push({ t: now, a: Math.min(1, peakOf(m.preTap)), b: Math.min(1, peakOf(m.tap)) });
+    while (tr.length && tr[0].t < now - span) tr.shift(); hist.set(m, tr);
+    const tx = t => fx(1 - (now - t) / span), hh = (H - PAD.t - PAD.b) * 0.3, topMid = PAD.t + hh / 2, botMid = H - PAD.b - 14 - hh / 2;
+    g.fillStyle = alpha(col.fg, 0.14); for (const e of tr) { const x = tx(e.t); g.fillRect(x, topMid - e.a * hh / 2, 2, e.a * hh); g.fillRect(x, botMid - e.b * hh / 2, 2, e.b * hh); }
+    g.fillStyle = col.mu; g.font = '10.5px "Geist Mono", ui-monospace, monospace'; g.textAlign = 'left';
+    g.fillText('in', PAD.l - 34, topMid + 4); g.fillText('out', PAD.l - 34, botMid + 4);
+    // Every P/2 a new piece starts (the two heads take turns, bright and dim). Its slice of the input,
+    // [t, t + P/2], is marked on top; below, its fade over [t, t + P], where that slice plays at half speed.
+    // Neighbouring fades overlap by half and add up to one, so the level stays even.
+    const half = P / 2, left = fx(0), right = fx(1), base = botMid + hh / 2, kFirst = Math.floor((now - span - P - t0) / half), kLast = Math.floor((now - t0) / half);
+    let shown = false;
+    for (let k = kLast; k >= kFirst; k--) { const t = t0 + k * half, odd = k & 1, b = odd ? 0.4 : 0.9;
+      const xa = tx(t), xb = tx(t + half), xc = tx(t + P); if (xa > right || xc < left) continue;
+      const sy = topMid + (odd ? hh / 2 + 4 : -hh / 2 - 6);
+      g.fillStyle = alpha(col.fg, b * 0.6); g.fillRect(Math.max(left, xa), sy, Math.max(0, Math.min(right, xb) - Math.max(left, xa)), 2);
+      g.strokeStyle = alpha(col.fg, b); g.lineWidth = odd ? 1 : 1.4; g.beginPath(); let first = true;
+      for (let i = 0; i <= 48; i++) { const x = xa + (xc - xa) * i / 48; if (x < left || x > right) continue; const y = base - Math.sin(Math.PI * i / 48) ** 2 * hh;
+        first ? g.moveTo(x, y) : g.lineTo(x, y); first = false; } g.stroke(); g.lineWidth = 1;
+      // One worked example: the newest whole piece, its slice joined to its stretch.
+      if (!shown && !odd && xa >= left && xc <= right) { shown = true;
+        g.fillStyle = alpha(col.fg, 0.06); g.beginPath(); g.moveTo(xa, sy + 2); g.lineTo(xb, sy + 2); g.lineTo(xc, base); g.lineTo(xa, base); g.closePath(); g.fill();
+        g.strokeStyle = alpha(col.fg, 0.3); g.setLineDash([2, 4]); g.beginPath(); g.moveTo(xa, sy + 2); g.lineTo(xa, base); g.moveTo(xb, sy + 2); g.lineTo(xc, base); g.stroke(); g.setLineDash([]); }
+    }
+    g.strokeStyle = col.bd; g.beginPath(); g.moveTo(left, base); g.lineTo(right, base); g.stroke();
+    // The size ruler: one piece's length, from the left edge.
+    const h = handles(m)[0]; g.strokeStyle = col.fg; g.beginPath(); g.moveTo(fx(0), h.y); g.lineTo(h.x, h.y); g.moveTo(fx(0), h.y - 4); g.lineTo(fx(0), h.y + 4); g.stroke();
+    dot(h.x, h.y, 6); g.fillStyle = col.fg; g.textAlign = 'left'; g.font = '11px "Geist Mono", ui-monospace, monospace'; g.fillText(ms(P), h.x + 14, h.y + 4);
+    g.fillStyle = col.mu; g.textAlign = 'right'; g.font = '10.5px "Geist Mono", ui-monospace, monospace'; g.fillText('now', fx(1), H - 12);
+  },
+  pump(m) {
+    const T = TYPES.pump, k = T.k(m.p), d = m.p.depth, top = 0.85, bar = 4 * BEAT;
+    const gain = ph => 1 - d * (1 - ph) ** k;
+    // Beat lines and numbers.
+    g.font = '10.5px "Geist Mono", ui-monospace, monospace'; g.textAlign = 'left';
+    for (let b = 0; b < 4; b++) { const x = fx(b / 4); g.strokeStyle = alpha(col.bd, b ? 0.7 : 1); g.beginPath(); g.moveTo(x, PAD.t); g.lineTo(x, H - PAD.b); g.stroke(); g.fillStyle = col.mu; g.fillText(String(b + 1), x + 4, H - 12); }
+    g.strokeStyle = alpha(col.fg, 0.25); g.setLineDash([3, 4]); g.beginPath(); g.moveTo(fx(0), fy(top)); g.lineTo(fx(1), fy(top)); g.stroke(); g.setLineDash([]);
+    // The dip, hatched, then the curve itself.
+    const n = 400, ys = []; for (let i = 0; i < n; i++) { const u = i / n, ph = (u * 4) % 1; ys.push(fy(gain(ph) * top)); }
+    g.strokeStyle = alpha(col.fg, 0.16); g.beginPath(); for (let i = 0; i < n; i += 2) { const x = fx(i / n); g.moveTo(x, fy(top)); g.lineTo(x, ys[i]); } g.stroke();
+    g.strokeStyle = col.fg; g.lineWidth = 1.6; g.beginPath(); ys.forEach((y, i) => { const x = fx(i / n); i ? g.lineTo(x, y) : g.moveTo(x, y); }); g.stroke(); g.lineWidth = 1;
+    // Playhead, locked to the loop's beat clock, and the output level riding it.
+    if (playing) { const u = ((((ctx.currentTime - beatZero) % bar) + bar) % bar) / bar, x = fx(u), lv = Math.min(1, peakOf(m.tap));
+      g.strokeStyle = alpha(col.fg, 0.5); g.beginPath(); g.moveTo(x, PAD.t); g.lineTo(x, H - PAD.b); g.stroke();
+      g.fillStyle = alpha(col.fg, 0.3); g.fillRect(x - 3, H - PAD.b - lv * (H - PAD.t - PAD.b) * top, 6, lv * (H - PAD.t - PAD.b) * top);
+      g.fillStyle = col.fg; g.beginPath(); g.arc(x, fy(gain((u * 4) % 1) * top), 3.5, 0, 7); g.fill(); }
+    const [a, b] = handles(m); dot(a.x, a.y); dot(b.x, b.y, 6);
+    g.fillStyle = col.fg; g.textAlign = 'left'; g.font = '11px "Geist Mono", ui-monospace, monospace';
+    g.fillText('-' + Math.round(d * 100) + ' %', a.x + 16, a.y + 4); g.fillText('back in ' + ms(T.back(m.p)), b.x + 14, b.y - 10);
+  },
   drive(m) {
     const T = TYPES.drive, k = T.k(m.p), cx = fx(0.5), cy = fy(0.5), rx = (W - PAD.l - PAD.r) / 2 * 0.6, ry = (H - PAD.t - PAD.b) / 2;
     g.strokeStyle = alpha(col.fg, 0.25); g.setLineDash([3, 4]); g.beginPath(); g.moveTo(cx - rx, cy + ry); g.lineTo(cx + rx, cy - ry); g.stroke(); g.setLineDash([]);
@@ -788,7 +1030,7 @@ function frame() {
   if (!ctx) { drawCables(0); return; }
   let lv = 0; if (mtap) { mtap.getFloatTimeDomainData(tbuf2); for (let i = 0; i < tbuf2.length; i += 2) lv = Math.max(lv, Math.abs(tbuf2[i])); }
   $('#lvl').style.width = Math.min(100, lv * 100) + '%';
-  { const now = performance.now(); for (const m of chain) mini(m, now); }
+  { const now = performance.now(); for (const m of allMods()) mini(m, now); }
   drawCables(Math.min(1, lv));
   if (sel && W) {
     g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
@@ -822,22 +1064,23 @@ new MutationObserver(readColours).observe(document.documentElement, { attributes
 // Before any sound: show the default chain as cards, so the page isn't empty. Audio starts on the first press.
 function preview() {
   const fake = { createGain: () => ({}) };
-  const saved = Array.isArray(store.chain) && store.chain.length ? store.chain.filter(c => TYPES[c.type]) : DEFAULT;
-  chain = saved.map(c => ({ id: Math.random().toString(36).slice(2, 8), type: c.type, p: { ...TYPES[c.type].p, ...(c.p || {}) }, on: c.on !== false, tap: null }));
-  void fake; sel = chain[1] || chain[0]; render();
+  const build = (list, inLane) => list.filter(c => TYPES[c.type] && !(inLane && c.type === 'split')).map(c => ({ id: Math.random().toString(36).slice(2, 8), type: c.type, p: { ...TYPES[c.type].p, ...(c.p || {}) }, on: c.on !== false, tap: null,
+    ...(c.type === 'split' ? { lanes: { hi: build(c.lanes?.hi || [], true), lo: build(c.lanes?.lo || [], true) } } : {}) }));
+  chain = build(savedChain(), false);
+  void fake; sel = chain[0]; render();
   const T = TYPES[sel.type]; $('#ptitle').textContent = T.name; $('#psub').textContent = 'press play'; $('#legend').textContent = T.legend; $('#pkey').textContent = T.key; $('#rlab').textContent = T.rail.label;
-  $('#say').textContent = T.say(sel.p); $('#rhint').textContent = T.rail.hint; $('#rail').value = sel.p[T.rail.key]; $('#rail').style.setProperty('--p', sel.p[T.rail.key] * 100 + '%');
+  $('#say').textContent = T.say(sel.p, sel); $('#rhint').textContent = T.rail.hint; $('#rail').value = sel.p[T.rail.key]; $('#rail').style.setProperty('--p', sel.p[T.rail.key] * 100 + '%');
 }
 preview();
 // The first real press swaps the preview cards for live ones.
 const realEnsure = ensureAudio;
-ensureAudio = function () { if (ctx) return; [...row.querySelectorAll('.card')].forEach(el => el.remove()); chain = []; realEnsure(); };
+ensureAudio = function () { if (ctx) return; [...row.querySelectorAll(':scope > .card, :scope > .splitblock')].forEach(el => el.remove()); chain = []; realEnsure(); };
 requestAnimationFrame(frame);
 
 // For checks: the effects and the wiring, usable on an OfflineAudioContext.
 // firstHandle: where the open picture's first dot is, in page coordinates (for the drag check).
 const firstHandle = () => { if (!sel) return null; const h = handles(sel)[0], r = big.getBoundingClientRect(); return h ? { x: r.left + h.x, y: r.top + h.y } : null; };
-window.nodechain = { firstHandle, TYPES, makeModule, setOn, wire, get chain() { return chain; }, get ctx() { return ctx; }, play, addType, rewire };
+window.nodechain = { select: m => { sel = m; render(); openPanel(); }, allMods, listOf, get beatZero() { return beatZero; }, firstHandle, TYPES, makeModule, setOn, wire, get chain() { return chain; }, get ctx() { return ctx; }, play, addType, rewire };
 }
 </script>
 </body>

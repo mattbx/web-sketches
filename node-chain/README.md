@@ -4,13 +4,14 @@
 
 An effect chain drawn as a patch: a little built-in loop goes in on the left, through a row of
 effect cards, and out on the right. Drag a card to move it in the chain, tap its dot to switch it
-off, + adds one. Click a card and it opens big, as a live picture of what it does to the sound,
+off, + adds one. A **split** card divides the sound into highs and lows, each with its own row of
+cards and its own +, and they meet again before the rest of the chain. Click a card and it opens big, as a live picture of what it does to the sound,
 with the dots you drag being the settings and one line saying it back in words.
 
 A study in effect pictures and a node-based effect chain, in a mono, slightly gritty look.
 
-**work in progress** - the six effects, reordering, bypass and pictures are solid; no saved
-chains, no parallel branches.
+**work in progress** - the nine effects, reordering, bypass, the split and the pictures are solid;
+one split per chain, no splits inside a lane.
 
 Open `index.html` in a browser and press play, or drop any sound file on the page.
 
@@ -41,6 +42,20 @@ Open `index.html` in a browser and press play, or drop any sound file on the pag
   - **ring**: out = in x (1 - depth + depth x carrier), so depth 0 is the input untouched and
     depth 1 a pure ring modulator.
   - **crush**: a staircase wave shaper, 2 to 12 bits.
+  - **split**: a Linkwitz-Riley crossover, 80 Hz to 8 kHz. Each band is two Butterworth filters in
+    a row (low-passes for the lows, high-passes for the highs). Each band is -6 dB at the cross and
+    the two add back up to flat, so a split with empty lanes changes nothing you can hear (it only
+    shifts phase). Each lane has a level, and its cards run in order before the bands are summed.
+    The picture draws both bands from the maths: |low| = 1 / (1 + (f/fc)^4), |high| = (f/fc)^4 /
+    (1 + (f/fc)^4).
+  - **half**: half speed, an octave down, live. Two read heads take turns, half a piece apart.
+    Each head's delay grows from 0 to P/2 over a piece of P seconds, so it reads the input at half
+    speed, then jumps back; a sin^2 fade on each hides the jump, and the two fades always add up to
+    one. So each slice of P/2 is played over P, and the next P/2 is skipped (the other head plays
+    the overlap). Looping buffers drive the delay times and fades directly, sample exact.
+  - **pump**: ducks on every beat of the loop, like a sidechain from the kick. Gain over each beat
+    is 1 - depth x (1 - phase)^k, one beat in a looping buffer locked to the loop's beat clock;
+    the release sets k (quick or slow swell back).
   - **reverb**: a convolver with a made-up impulse: two noise bands with their own exponential
     decays (lows last T, highs less), from a seeded random, so the tail is the same every load.
 - The loop is made in the page, no samples: 92 BPM, a kick, noise snare and hats, a two-chord
@@ -48,6 +63,7 @@ Open `index.html` in a browser and press play, or drop any sound file on the pag
 
 ## Switches
 
+- Default chain: split (echo on the highs, half on the lows), pump, reverb.
 - Themes: Graphite (default, mono), Slate, Pine, Bone (light), built by Tonalist's core.
 - Source: loop or file.
 
@@ -58,21 +74,34 @@ node node-chain/check.mjs
 ```
 
 It renders the page's own effects in an OfflineAudioContext, with answers stated beforehand:
-all six off is bit-exact passthrough; a 4 kHz sine through a 1 kHz Butterworth low-pass comes
+all nine off is bit-exact passthrough; a 4 kHz sine through a 1 kHz Butterworth low-pass comes
 out at -24.48 dB (bilinear, prewarped at 1 kHz); echo repeats land at 1.250 s and 1.500 s;
 300 Hz times a 1 kHz carrier gives 700 and 1300 Hz at half size and no 300 Hz; 4-bit crush
 gives 17 levels; drive then filter differs from filter then drive; the reverb tail repeats
-bit for bit and its low band falls 30 dB in half its decay time. Then it drives the page: play,
-add two, reorder, open every card, bypass one, no page errors.
+bit for bit and its low band falls 30 dB in half its decay time; a split at 1 kHz with empty
+lanes is flat at 200 Hz, 1 kHz and 5 kHz (0.00 dB), its low band alone is -6.02 dB at the cross
+and below -60 dB a decade up; a ring mod in the low lane takes out 100 Hz while 8 kHz passes
+untouched; half turns 440 Hz into 220 Hz; pump on DC follows 1 - depth x (1 - phase)^k to four
+decimals. Then it drives the page: play, add two, add to a lane with its +, bypass one, drag a
+dot in every card's picture, drag a card from one lane to the other, drag the split block along
+the row, no page errors.
 
 ## UI strings
 
 - Header: `Node chain`, `what is this?`, theme names `Graphite`, `Slate`, `Pine`, `Bone`
 - Notes: `what`, `why`, `try` and their three short paragraphs
 - Patch: `chain`, `IN`, `OUT`, `Add an effect`, `add after the last card`, `Remove`, `On or off`
+- Split lanes: `high`, `low`, `Add to the high lane`, `Add to the low lane`, `add to the high lane`,
+  `add to the low lane`
 - Effect names and menu lines: `Drive` soft clip, warm to hard; `Filter` low-pass with a
   ringing edge; `Echo` repeats that darken; `Ring` times a tone, metallic; `Crush` fewer bits,
-  gritty steps; `Reverb` a room that lets go slowly
+  gritty steps; `Reverb` a room that lets go slowly; `Split` highs and lows, a chain each; `Half`
+  half speed, an octave down; `Pump` ducks on every beat
 - Panel: `in the chain`, `off`, `press play`, each effect's legend, drag hint, rail label and
-  hint, and its readback sentence (in `index.html`, `TYPES`)
+  hint, and its readback sentence (in `index.html`, `TYPES`). New ones: split `faint: in   lines:
+  the two bands`, `drag the cross and the levels`, `cross`, `where low ends and high begins`,
+  `low:` / `high:` and `dry` in the picture; half `top: in   bottom: out, twice as long`, `drag the
+  piece size`, `mix`, `how much of the slowed sound you hear`, `in`, `out`, `now`; pump `one bar of
+  volume`, `drag the dip and the swell`, `depth`, `how far the volume drops on the beat`,
+  `back in`
 - Dock: `Play`, `Pause`, `loop`, `file`, `Load a sound file`

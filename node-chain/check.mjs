@@ -78,10 +78,43 @@ const r = await pg.evaluate(async () => {
     // Lows ring for T: from 0.1 s to 1.1 s the low band falls 60 dB x 1/2 = 30 dB (smoothed with a 1 s window... use 50 ms windows).
     const d = a.getChannelData(0), w = 2400, e1 = rms(d, Math.round(0.1 * SR), w), e2 = rms(d, Math.round(1.1 * SR), w);
     out.rev = { same, len: a.length, want: Math.ceil(SR * 2.2), drop: 20 * Math.log10(e2 / e1) }; }
+
+  // 8. Split at 1 kHz with empty lanes: a Linkwitz-Riley pair sums to flat (allpass), so 200 Hz, 1 kHz and 5 kHz
+  //    all come out at the size they went in, 0.00 dB. With the high level at 0, 1 kHz is -6.02 dB (each band is
+  //    one half at the cross) and 10 kHz is below -60 dB (4th-order low-pass a decade up: about -80 dB).
+  { const tri = Float32Array.from({ length: SR }, (_, i) => 0.25 * (Math.sin(2 * Math.PI * 200 * i / SR) + Math.sin(2 * Math.PI * 1000 * i / SR) + Math.sin(2 * Math.PI * 5000 * i / SR)));
+    const run = async (hiG, x, f) => { const ctx = off(1), m = N.makeModule(ctx, 'split');
+      for (const b of [m.n.l1, m.n.l2, m.n.h1, m.n.h2]) now(b.frequency, 1000); now(m.n.loG.gain, 1); now(m.n.hiG.gain, hiG);
+      const s = srcOf(ctx, x); N.wire(s, [m], ctx.destination); const y = (await ctx.startRendering()).getChannelData(0);
+      return f.map(fr => 20 * Math.log10(amp(y, fr, 24000, 24000) / 0.25)); };
+    const flat = await run(1, tri, [200, 1000, 5000]);
+    const lowOnly = await run(0, Float32Array.from({ length: SR }, (_, i) => 0.25 * (Math.sin(2 * Math.PI * 1000 * i / SR) + Math.sin(2 * Math.PI * 10000 * i / SR))), [1000, 10000]);
+    out.split = { flat, cross: lowOnly[0], ten: lowOnly[1] }; }
+
+  // 9. A ring mod (depth 1, 1 kHz carrier) in the low lane of a 1 kHz split: 100 Hz in the lows becomes 900 and
+  //    1100 Hz, so 100 Hz is gone; 8 kHz takes the high lane and comes out untouched, 0.00 dB.
+  { const ctx = off(1), m = N.makeModule(ctx, 'split'), r = N.makeModule(ctx, 'ring', { depth: 1 }); m.lanes.lo.push(r);
+    for (const b of [m.n.l1, m.n.l2, m.n.h1, m.n.h2]) now(b.frequency, 1000); now(m.n.loG.gain, 1); now(m.n.hiG.gain, 1);
+    now(r.n.osc.frequency, 1000); now(r.n.dg.gain, 1); now(r.n.vca.gain, 0);
+    const x = Float32Array.from({ length: SR }, (_, i) => 0.25 * (Math.sin(2 * Math.PI * 100 * i / SR) + Math.sin(2 * Math.PI * 8000 * i / SR)));
+    const s = srcOf(ctx, x); N.wire(s, [m], ctx.destination); const y = (await ctx.startRendering()).getChannelData(0);
+    out.lane = { a100: amp(y, 100, 24000, 24000), db8k: 20 * Math.log10(amp(y, 8000, 24000, 24000) / 0.25) }; }
+
+  // 10. Half speed: a 440 Hz sine comes out an octave down. Energy in 200-240 Hz must be over 20x the energy in 420-460 Hz.
+  { const ctx = off(3), m = N.makeModule(ctx, 'half', { mix: 1 }); now(m.n.wet.gain, 1); now(m.n.dry.gain, 0);
+    const s = srcOf(ctx, sine(440, 3)); N.wire(s, [m], ctx.destination); const y = (await ctx.startRendering()).getChannelData(0);
+    const band = (a, z) => { let e = 0; for (let f = a; f <= z; f += 2) e += amp(y, f, 48000, 96000) ** 2; return e; };
+    out.half = { lo: band(200, 240), hi: band(420, 460) }; }
+
+  // 11. Pump on DC: the gain is 1 - depth x (1 - phase)^k over each beat. depth 0.7, k from the release knob.
+  { const T = N.TYPES.pump, p = { depth: 0.7, rel: 0.45 }, k = T.k(p), BEAT = 60 / 92, n = Math.round(BEAT * SR);
+    const ctx = off(2), m = N.makeModule(ctx, 'pump', p); now(m.n.dg.gain, -0.7);
+    const s = srcOf(ctx, new Float32Array(SR * 2).fill(1)); N.wire(s, [m], ctx.destination); const y = (await ctx.startRendering()).getChannelData(0);
+    out.pump = [0.25, 0.5, 0.75].map(ph => { const i = n + Math.round(ph * n); return { ph, got: y[i], want: 1 - 0.7 * (1 - Math.round(ph * n) / n) ** k }; }); }
   return out;
 });
 
-check('all off is bit-exact passthrough (6 effects)', r.nullDiff === 0, r.nullDiff, '0');
+check('all off is bit-exact passthrough (9 effects)', r.nullDiff === 0, r.nullDiff, '0');
 check('filter: 4 kHz through a 1 kHz Butterworth', Math.abs(r.filterDb + 24.48) < 0.3, r.filterDb.toFixed(2) + ' dB', '-24.48 dB');
 check('echo: first repeat', Math.abs(r.echo.t1 - 1.25) < 0.002, r.echo.t1.toFixed(4) + ' s', '1.2500 s');
 check('echo: second repeat', Math.abs(r.echo.t2 - 1.5) < 0.002, r.echo.t2.toFixed(4) + ' s', '1.5000 s');
@@ -96,46 +129,60 @@ check('order matters', r.orderDiff > 0.05, r.orderDiff.toFixed(3), '> 0.05');
 check('reverb: seeded tail repeats', r.rev.same, r.rev.same, 'true');
 check('reverb: tail length 1.1 x T', r.rev.len === r.rev.want, r.rev.len, r.rev.want);
 check('reverb: low band falls 30 dB in T/2', Math.abs(r.rev.drop + 30) < 4, r.rev.drop.toFixed(1) + ' dB', '-30 dB (+-4, noise windows)');
+r.split.flat.forEach((d, i) => check(`split: empty lanes flat at ${[200, 1000, 5000][i]} Hz`, Math.abs(d) < 0.05, d.toFixed(3) + ' dB', '0.00 dB (+-0.05)'));
+check('split: low band alone at the cross', Math.abs(r.split.cross + 6.02) < 0.05, r.split.cross.toFixed(2) + ' dB', '-6.02 dB');
+check('split: low band a decade up', r.split.ten < -60, r.split.ten.toFixed(1) + ' dB', '< -60 dB');
+check('split: ring in the low lane takes out 100 Hz', r.lane.a100 < 0.002, r.lane.a100.toFixed(5), '< 0.002');
+check('split: 8 kHz through the empty high lane', Math.abs(r.lane.db8k) < 0.05, r.lane.db8k.toFixed(3) + ' dB', '0.00 dB (+-0.05)');
+check('half: 440 Hz comes out an octave down', r.half.lo > 20 * r.half.hi, (r.half.lo / r.half.hi).toFixed(1) + 'x', '> 20x more at 220 Hz than 440 Hz');
+for (const q of r.pump) check(`pump: gain at ${q.ph} of a beat`, Math.abs(q.got - q.want) < 1e-3, q.got.toFixed(4), q.want.toFixed(4));
 
-// The page itself: start, add, bypass, reorder, every picture drawn.
+// The page itself: start, add, bypass, lanes, reorder, every picture drawn.
 await pg.click('#play'); await pg.waitForTimeout(600);
 const ui = await pg.evaluate(async () => {
-  const N = window.nodechain, o = { running: N.ctx.state, start: N.chain.map(m => m.type).join(' ') };
+  const N = window.nodechain, o = { running: N.ctx.state, start: N.chain.map(m => m.type).join(' '), lanes: (() => { const s = N.chain[0]; return s.type === 'split' ? s.lanes.hi.map(m => m.type).join() + ' / ' + s.lanes.lo.map(m => m.type).join() : '-'; })() };
   for (const t of ['ring', 'crush']) N.addType(t);
   o.after = N.chain.length;
-  await new Promise(r => setTimeout(r, 200));
-  N.chain.reverse(); N.rewire(); await new Promise(r => setTimeout(r, 200));
-  o.rev = N.chain.map(m => m.type).join(' ');
   return o;
 });
 check('audio running after play', ui.running === 'running', ui.running, 'running');
-check('default chain', ui.start === 'drive filter echo reverb', ui.start, 'drive filter echo reverb');
-check('add two', ui.after === 6, ui.after, '6');
-const cards = await pg.$$('.card');
-for (const c of cards) { await c.click({ position: { x: 20, y: 30 } }); await pg.waitForTimeout(150); }
+check('default chain', ui.start === 'split pump reverb', ui.start, 'split pump reverb');
+check('default lanes', ui.lanes === 'echo / half', ui.lanes, 'echo / half');
+check('add two', ui.after === 5, ui.after, '5');
+// A lane's +: open the menu from the low lane and pick Crush; it must land in that lane.
+{ await pg.click('.lane[data-name="low"] .add'); await pg.waitForTimeout(150); await pg.click('#menuList button[data-t="crush"]'); await pg.waitForTimeout(200);
+  const lo = await pg.evaluate(() => window.nodechain.chain[0].lanes.lo.map(m => m.type).join(' '));
+  check('lane + adds to that lane', lo === 'half crush', lo, 'half crush'); }
 await pg.click('.card .led'); await pg.waitForTimeout(100);
 const offCount = await pg.$$eval('.card.off', a => a.length);
 check('bypass dot turns a card off', offCount === 1, offCount, '1');
 // Real mouse drags. A dot in the picture: open each card, grab its first dot, drag it 120 px left and 60 px up; some setting must move.
-for (let k = 0; k < 6; k++) {
-  const c = (await pg.$$('.card'))[k]; await c.click({ position: { x: 20, y: 30 } }); await pg.waitForTimeout(100);
-  const st = await pg.evaluate(k => { const N = window.nodechain, m = N.chain[k], c = document.querySelector('#big'), r = c.getBoundingClientRect();
-    return { type: m.type, p: JSON.stringify(m.p), x: r.left + c.clientWidth / 2, y: r.top + c.clientHeight / 2 }; }, k);
+const nMods = await pg.evaluate(() => window.nodechain.allMods().length);
+for (let k = 0; k < nMods; k++) {
+  const st = await pg.evaluate(k => { const N = window.nodechain, m = N.allMods()[k]; N.select(m); return { type: m.type, p: JSON.stringify(m.p) }; }, k);
+  await pg.waitForTimeout(120);
   const hp = await pg.evaluate(() => window.nodechain.firstHandle());
   if (!hp) continue;
   await pg.mouse.move(hp.x, hp.y); await pg.mouse.down();
   for (let i = 1; i <= 12; i++) { await pg.mouse.move(hp.x - i * 10, hp.y - i * 5); await pg.waitForTimeout(10); }
   await pg.mouse.up();
-  const after = await pg.evaluate(k => JSON.stringify(window.nodechain.chain[k].p), k);
+  const after = await pg.evaluate(k => JSON.stringify(window.nodechain.allMods()[k].p), k);
   check(`drag a dot: ${st.type}`, after !== st.p, after, 'changed from ' + st.p);
 }
-// A card: drag the first card 300 px right; it must leave first place.
+// A card in a lane: drag the high lane's first card down into the low lane.
+{ const c = await pg.$('.lane[data-name="high"] .card'), r = await c.boundingBox(), lo = await (await pg.$('.lane[data-name="low"]')).boundingBox();
+  await pg.mouse.move(r.x + 60, r.y + 40); await pg.mouse.down();
+  for (let i = 1; i <= 20; i++) { await pg.mouse.move(r.x + 60 + i * 4, r.y + 40 + (lo.y + lo.height / 2 - r.y - 40) * i / 20); await pg.waitForTimeout(10); }
+  await pg.mouse.up(); await pg.waitForTimeout(200);
+  const lanes = await pg.evaluate(() => { const s = window.nodechain.chain[0]; return s.lanes.hi.length + ' / ' + s.lanes.lo.length; });
+  check('drag a card between lanes', lanes === '0 / 3', lanes, '0 / 3 (high / low)'); }
+// The split card: drag it 300 px right; its whole block must leave first place.
 { const c = (await pg.$$('.card'))[0], r = await c.boundingBox(), first = await pg.evaluate(() => window.nodechain.chain[0].id);
   await pg.mouse.move(r.x + 60, r.y + 60); await pg.mouse.down();
   for (let i = 1; i <= 30; i++) { await pg.mouse.move(r.x + 60 + i * 10, r.y + 60); await pg.waitForTimeout(10); }
   await pg.mouse.up(); await pg.waitForTimeout(200);
   const now = await pg.evaluate(() => window.nodechain.chain[0].id);
-  check('drag a card to the right', now !== first, now, 'not ' + first); }
+  check('drag the split to the right', now !== first, now, 'not ' + first); }
 check('no page errors', errs.length === 0, errs.length ? errs.join(' | ') : 0, '0');
 
 await b.close();
