@@ -340,6 +340,56 @@ const TYPES = {
     say: function (p) { return `the lows ring for ${ms(this.T(p))}, the highs are gone after ${ms(this.Th(p))}`; },
     legend: 'bold line = the tail is gone', key: 'drag the low and high ends'
   },
+  tape: {
+    name: 'Tape', desc: 'wow, flutter and wear',
+    p: { wow: 0.4, flutter: 0.35, wear: 0.35 },
+    rail: { key: 'wear', label: 'wear', hint: 'how old and tired the tape is' },
+    // Wow is the slow pitch drift of an uneven reel, flutter the fast shiver of the capstan. Both are a
+    // read head whose delay wobbles: a delay that changes by d'(t) per second plays at speed 1 - d'(t).
+    // So a sine wobble A sin(2 pi f t) gives a peak pitch change of 2 pi f A. Each speed is two sines at
+    // unrelated rates, so the drift never quite repeats. The numbers below are peak speed changes.
+    WOW: [[0.55, 0.75], [0.23, 0.25]], FLUT: [[8.3, 0.7], [13.1, 0.3]],   // [Hz, share]
+    wowPk: p => p.wow * 0.01, flPk: p => p.flutter * 0.0025,       // up to 1 % and 0.25 %
+    amps(p) { return [...this.WOW.map(([f, s]) => [f, s * this.wowPk(p) / (2 * Math.PI * f)]), ...this.FLUT.map(([f, s]) => [f, s * this.flPk(p) / (2 * Math.PI * f)])]; },
+    cents: r => 1200 * Math.log2(1 + r),
+    lpHz: p => 18000 * (2500 / 18000) ** p.wear,
+    BASE: 0.012,
+    build(ctx, m) {
+      const sh = ctx.createWaveShaper(), d = ctx.createDelay(0.05), lp = ctx.createBiquadFilter(), drop = ctx.createGain(), hissG = ctx.createGain(), dd = ctx.createGain();
+      lp.type = 'lowpass'; lp.Q.value = -3.0103; d.delayTime.value = this.BASE; hissG.gain.value = 0; dd.gain.value = 0;
+      m.inp.connect(sh).connect(d).connect(lp).connect(drop).connect(m.wet);
+      const t0 = ctx instanceof OfflineAudioContext ? 0 : ctx.currentTime, mods = [];
+      for (const [f] of this.amps(m.p)) { const o = ctx.createOscillator(), gn = ctx.createGain(); o.frequency.value = f; gn.gain.value = 0; o.connect(gn).connect(d.delayTime); o.start(t0); mods.push(gn); }
+      // Hiss and dropouts come from seeded buffers, so a worn tape sounds the same on every load.
+      const sr = ctx.sampleRate, r = rng(7), nb = ctx.createBuffer(1, sr * 2, sr), nd = nb.getChannelData(0);
+      for (let i = 0; i < nd.length; i++) nd[i] = r() * 2 - 1;
+      const ns = ctx.createBufferSource(); ns.buffer = nb; ns.loop = true; ns.connect(hissG).connect(lp); ns.start(t0);
+      const len = sr * 6, db = ctx.createBuffer(1, len, sr), dv = db.getChannelData(0), r2 = rng(19), dips = [];
+      for (let t = 0.3; t < 5.7; t += 0.4 + r2() * 1.4) { const w = 0.03 + r2() * 0.12, depth = 0.3 + r2() * 0.6; dips.push([t, w, depth]);
+        for (let i = 0; i < w * sr; i++) dv[Math.round(t * sr) + i] -= depth * Math.sin(Math.PI * i / (w * sr)) ** 2; }
+      const ds = ctx.createBufferSource(); ds.buffer = db; ds.loop = true; ds.connect(dd).connect(drop.gain); ds.start(t0);
+      m.n = { sh, d, lp, drop, hissG, dd, mods, t0, dips, key: '' };
+    },
+    apply(m, t) {
+      this.amps(m.p).forEach(([, a], i) => m.n.mods[i].gain.setTargetAtTime(a, t, 0.05));
+      m.n.lp.frequency.setTargetAtTime(this.lpHz(m.p), t, 0.03);
+      m.n.hissG.gain.setTargetAtTime(0.012 * m.p.wear ** 1.5, t, 0.03); m.n.dd.gain.setTargetAtTime(m.p.wear, t, 0.03);
+      // Saturation: a blend of straight and tanh(1.6x)/1.6. Both have slope 1 at zero, so quiet sounds keep their
+      // level and only peaks are squashed (full scale comes out at 0.66 at full wear). Wear 0 is a straight line.
+      const key = m.p.wear.toFixed(2); if (key === m.n.key) return; m.n.key = key;
+      const n = 2049, c = new Float32Array(n), s = m.p.wear * 0.8;
+      for (let i = 0; i < n; i++) { const x = i / (n - 1) * 2 - 1; c[i] = (1 - s) * x + s * Math.tanh(1.6 * x) / 1.6; }
+      m.n.sh.curve = c;
+    },
+    // Speed change at audio time t, as a fraction (0.01 = 1 % fast): -d'(t), from the same sines the delay uses.
+    speed(m, t) { const u = t - m.n.t0; return -this.amps(m.p).reduce((a, [f, A]) => a + 2 * Math.PI * f * A * Math.cos(2 * Math.PI * f * u), 0); },
+    // How far the tape has moved by audio time t, in seconds of tape: t - d(t).
+    moved(m, t) { const u = t - m.n.t0; return u - this.amps(m.p).reduce((a, [f, A]) => a + A * Math.sin(2 * Math.PI * f * u), 0); },
+    sub: function (p) { return '±' + this.cents(this.wowPk(p) + this.flPk(p)).toFixed(0) + ' ct · ' + pct(p.wear); },
+    say: function (p) { const w = this.cents(this.wowPk(p)), f = this.cents(this.flPk(p));
+      return `the pitch drifts ±${w.toFixed(1)} cents slowly and shivers ±${f.toFixed(1)} cents fast, highs gone above ${hz(this.lpHz(p))}`; },
+    legend: 'reels turn at the tape speed   line: pitch, last 3 s', key: 'drag wow and flutter'
+  },
   split: {
     name: 'Split', desc: 'highs and lows, a chain each',
     p: { freq: 0.45, lo: 0.75, hi: 0.75 },
@@ -702,7 +752,7 @@ function railValue(m) {
   const T = TYPES[m.type], p = m.p;
   switch (m.type) {
     case 'drive': return hz(T.toneHz(p)); case 'filter': return '+' + T.Q(p).toFixed(1) + ' dB'; case 'echo': return hz(T.toneHz(p));
-    case 'ring': return pct(p.depth); case 'split': return hz(T.f(p)); case 'pump': return pct(p.depth); default: return pct(p.mix);
+    case 'ring': return pct(p.depth); case 'split': return hz(T.f(p)); case 'tape': return pct(p.wear); case 'pump': return pct(p.depth); default: return pct(p.mix);
   }
 }
 function setP(m, k, v) { m.p[k] = clamp(v); TYPES[m.type].apply(m, m.ctx.currentTime); railSync(); saveSoon(); }
@@ -726,6 +776,8 @@ function handles(m) {
     case 'reverb': { const span = 10;
       return [{ x: fx(Math.min(1, T.T(p) / span)), y: fy(0), set: (x) => setP(m, 'decay', logInv(clamp(ux(x) * span, 0.3, 9), 0.3, 9)) },
               { x: fx(Math.min(1, T.Th(p) / span)), y: fy(1), set: (x) => setP(m, 'damp', logInv(clamp(ux(x) * span / T.T(p), 0.08, 1), 0.08, 1)) }]; }
+    case 'tape': return [{ x: fx(0.6), y: fy(0.5 + 0.42 * p.wow), set: (x, y) => setP(m, 'wow', (uy(y) - 0.5) / 0.42) },
+                         { x: fx(0.94), y: fy(0.5 - 0.42 * p.flutter), set: (x, y) => setP(m, 'flutter', (0.5 - uy(y)) / 0.42) }];
     case 'split': { const fc = T.f(p), lx = f => fx(logInv(clamp(f, 20, 20000), 20, 20000));
       const lvl = k => ({ y: fy(clamp(0.62 + 20 * Math.log10(Math.max(1e-4, T.G(p[k]))) / 60)), set: (x, y) => setP(m, k, 0.75 * 10 ** ((uy(y) - 0.62) * 60 / 40)) });
       return [{ x: lx(fc), y: fy(0.12), set: (x) => setP(m, 'freq', logInv(clamp(logMap(ux(x), 20, 20000), 80, 8000), 80, 8000)) },
@@ -780,6 +832,50 @@ function peakOf(an) { an.getFloatTimeDomainData(tbuf); let p = 0; for (let i = 0
 
 const HALF_SPAN = 2.6;   // seconds of history the half-speed picture shows
 const PICS = {
+  tape(m) {
+    const T = TYPES.tape, now = ctx.currentTime, ph = H - PAD.t - PAD.b, R = Math.min(ph * 0.4, (fx(0.46) - fx(0)) / 4.6);
+    const cy = PAD.t + R + 2, cxL = fx(0) + R * 1.1, cxR = cxL + R * 2.5, pos = T.moved(m, now), wear = m.p.wear;
+    // Where the dropout buffer is now (it loops every 6 s), so the picture's gaps match the sound's.
+    const dt = ((now - m.n.t0) % 6 + 6) % 6, dip = m.n.dips.find(([t, w]) => dt >= t && dt < t + w);
+    const thin = (a, lw = 0.75) => { g.strokeStyle = alpha(col.fg, a); g.lineWidth = lw; };
+    const reel = (cx, pack, dir) => {
+      const ang = dir * pos * 0.9 / (pack / R);                    // turns faster as the pack gets smaller
+      thin(0.55); g.beginPath(); g.arc(cx, cy, R, 0, 7); g.stroke();
+      g.fillStyle = alpha(col.fg, 0.05); g.beginPath(); g.arc(cx, cy, pack, 0, 2 * Math.PI); g.moveTo(cx + R * 0.28, cy); g.arc(cx, cy, R * 0.28, 2 * Math.PI, 0, true); g.fill();
+      thin(0.1, 0.6); for (let r = R * 0.3; r < pack; r += 3) { g.beginPath(); g.arc(cx, cy, r, 0, 7); g.stroke(); }
+      thin(0.5); g.beginPath(); g.arc(cx, cy, pack, 0, 7); g.stroke();
+      // Wear: specks on the pack, seeded, turning with it.
+      const r = rng(cx | 0); g.fillStyle = alpha(col.fg, 0.5); for (let i = 0; i < 40 * wear; i++) { const a = r() * 7 + ang, rr = R * 0.32 + r() * (pack - R * 0.34); g.fillRect(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr, 1, 1); }
+      // Three windows in the flange and the hub spokes, turning.
+      for (let k = 0; k < 3; k++) { const a = ang + k * 2.094; thin(0.35); g.beginPath(); g.arc(cx + Math.cos(a) * R * 0.64, cy + Math.sin(a) * R * 0.64, R * 0.17, 0, 7); g.stroke();
+        thin(0.7); g.beginPath(); g.moveTo(cx + Math.cos(a + 1.05) * R * 0.1, cy + Math.sin(a + 1.05) * R * 0.1); g.lineTo(cx + Math.cos(a + 1.05) * R * 0.26, cy + Math.sin(a + 1.05) * R * 0.26); g.stroke(); }
+      thin(0.7); g.beginPath(); g.arc(cx, cy, R * 0.28, 0, 7); g.stroke(); g.beginPath(); g.arc(cx, cy, R * 0.07, 0, 7); g.stroke();
+    };
+    const pL = R * 0.9, pR = R * 0.58; reel(cxL, pL, 1); reel(cxR, pR, 1);
+    // The tape path: off the bottom of each pack, round two guides, across the head.
+    const by = cy + R + (H - PAD.b - cy - R) * 0.55, gL = cxL + R * 0.55, gR = cxR - R * 0.55, hx = (cxL + cxR) / 2;
+    const shiver = T.cents(Math.abs(T.speed(m, now))) * 0.25;
+    thin(0.4); for (const x of [gL, gR]) { g.beginPath(); g.arc(x, by, 3, 0, 7); g.stroke(); }
+    g.strokeStyle = alpha(col.fg, 0.5); g.strokeRect(hx - 7, by + 4, 14, 9);
+    thin(dip ? 0.25 : 0.85, 1); g.beginPath(); g.moveTo(cxL - pL * 0.15, cy + pL * 0.99); g.lineTo(gL - 3, by);
+    for (let i = 0; i <= 30; i++) { const x = gL + (gR - gL) * i / 30; g.lineTo(x, by + 3 - Math.sin(i * 1.7 + now * 50) * shiver * Math.sin(Math.PI * i / 30)); }
+    g.lineTo(cxR + pR * 0.15, cy + pR * 0.99); g.stroke();
+    if (dip) g.clearRect(hx - 20, by - 3, 40, 6);   // a dropout: the tape line breaks at the head
+    g.fillStyle = col.mu; g.font = '10px "Geist Mono", ui-monospace, monospace'; g.textAlign = 'center'; g.fillText('head', hx, by + 26);
+    // The pitch, drawn from the same sines as the sound: the last 3 s, newest on the right.
+    const x0 = fx(0.52), x1 = fx(1), mid = fy(0.5), span = 3, sc = ph * 0.42 / 25;   // 25 cents to the edge
+    thin(0.25); g.beginPath(); g.moveTo(x0, mid); g.lineTo(x1, mid); g.stroke();
+    const pk = T.cents(T.wowPk(m.p) + T.flPk(m.p));
+    g.setLineDash([2, 4]); thin(0.3); for (const sg of [-1, 1]) { g.beginPath(); g.moveTo(x0, mid - sg * pk * sc); g.lineTo(x1, mid - sg * pk * sc); g.stroke(); } g.setLineDash([]);
+    thin(0.95, 1.1); g.beginPath();
+    for (let i = 0; i <= 600; i++) { const t = now - span + span * i / 600, y = mid - T.cents(T.speed(m, t)) * sc; i ? g.lineTo(x0 + (x1 - x0) * i / 600, y) : g.moveTo(x0, y); }
+    g.stroke(); g.lineWidth = 1;
+    g.fillStyle = col.mu; g.textAlign = 'left'; g.font = '10.5px "Geist Mono", ui-monospace, monospace';
+    g.fillText('+' + pk.toFixed(1) + ' ct', x0 + 4, mid - pk * sc - 6); g.textAlign = 'right'; g.fillText('3 s ago', x0 + 40, H - 12); g.fillText('now', x1, H - 12);
+    const [a, b] = handles(m); dot(a.x, a.y, 6); dot(b.x, b.y, 6);
+    g.fillStyle = col.fg; g.font = '11px "Geist Mono", ui-monospace, monospace'; g.textAlign = 'left';
+    g.fillText('wow', a.x + 14, a.y + 4); g.textAlign = 'right'; g.fillText('flutter', b.x - 14, b.y + 4);
+  },
   split(m) {
     axisF(); const T = TYPES.split, fc = T.f(m.p), lx = f => fx(logInv(f, 20, 20000));
     spectrumPath(m.preTap, true, 1, 0.45); spectrumPath(m.tap, false, 1.5, 1);
@@ -1006,7 +1102,7 @@ function mini(m, now) {
   const sc = v => v <= 0.0005 ? 0 : amp * clamp(0.3 + 0.6 * (v - H0.lo) / Math.max(0.02, H0.top - H0.lo), 0.04, 1);
   const X = i => w - (cols - 1 - i) * 2;
   // hatching inside the peak outline
-  x.fillStyle = col.fg; x.globalAlpha = 0.16;
+  x.fillStyle = col.fg; x.globalAlpha = 0.07;
   for (let i = 0; i < cols; i += 1) { const y = sc(at(H0.pk, i)); if (y > 0.5) x.fillRect(Math.round(X(i)), mid - y, 1, y * 2); }
   // outlines: smooth curves through the column points, mirrored
   // inner line: the outline scaled by RMS / peak, so it sits closer to the edge when the sound is dense
@@ -1020,9 +1116,10 @@ function mini(m, now) {
       x.lineTo(X(cols - 1), mid + sgn * Y(cols - 1)); x.stroke();
     }
   };
-  line(null, 0.45, 1); line(H0.pk, 0.9, 1.2);
+  // Knocked back on purpose: the cards are background, the big picture is where the eye goes.
+  line(null, 0.22, 0.6); line(H0.pk, 0.5, 0.75);
   // a hairline centre, so silence still reads as a line
-  x.globalAlpha = 0.25; x.fillRect(0, Math.round(mid), w, 1);
+  x.globalAlpha = 0.14; x.fillRect(0, Math.round(mid), w, 1);
   x.globalAlpha = 1;
 }
 function frame() {

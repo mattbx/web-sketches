@@ -111,10 +111,37 @@ const r = await pg.evaluate(async () => {
     const ctx = off(2), m = N.makeModule(ctx, 'pump', p); now(m.n.dg.gain, -0.7);
     const s = srcOf(ctx, new Float32Array(SR * 2).fill(1)); N.wire(s, [m], ctx.destination); const y = (await ctx.startRendering()).getChannelData(0);
     out.pump = [0.25, 0.5, 0.75].map(ph => { const i = n + Math.round(ph * n); return { ph, got: y[i], want: 1 - 0.7 * (1 - Math.round(ph * n) / n) ** k }; }); }
+
+  // 12. Tape wow and flutter: a delay that wobbles by d(t) plays at speed 1 - d'(t). So a 1 kHz sine must come out
+  //     at 1000 x (1 - d'(t)) Hz, d'(t) worked out from the same sines. Measured by upward zero crossings.
+  { const T = N.TYPES.tape, p = { wow: 1, flutter: 1, wear: 0 }, ctx = off(6), m = N.makeModule(ctx, 'tape', p);
+    T.amps(p).forEach(([, a], i) => now(m.n.mods[i].gain, a)); now(m.n.lp.frequency, 18000); now(m.n.hissG.gain, 0); now(m.n.dd.gain, 0);
+    const s = srcOf(ctx, sine(1000, 6)); N.wire(s, [m], ctx.destination); const y = (await ctx.startRendering()).getChannelData(0);
+    const ups = []; for (let i = 4800; i < y.length - 1; i++) if (y[i] <= 0 && y[i + 1] > 0) ups.push(i + y[i] / (y[i] - y[i + 1]));
+    let err = 0, pkM = 0, pkW = 0;
+    for (let k = 1; k < ups.length; k++) { const f = SR / (ups[k] - ups[k - 1]), t = (ups[k] + ups[k - 1]) / 2 / SR, want = 1000 * (1 + T.speed(m, t));
+      err = Math.max(err, Math.abs(f - want)); pkM = Math.max(pkM, Math.abs(f - 1000)); pkW = Math.max(pkW, Math.abs(want - 1000)); }
+    out.tape = { err, pkM, pkW, limit: 1000 * (T.wowPk(p) + T.flPk(p)) }; }
+
+  // 13. Tape wear: quiet sounds keep their level through the saturation (its slope at zero is 1), and the
+  //     top rolls off with a 2.5 kHz Butterworth at full wear: 8 kHz acts like tan(pi 8k/48k)/tan(pi 2.5k/48k) = 3.489x
+  //     the corner, so 1/sqrt(1 + 3.489^4) = -21.7 dB. Hiss and dropouts off for this one.
+  { const run = async (f, a) => { const ctx = off(1), m = N.makeModule(ctx, 'tape', { wow: 0, flutter: 0, wear: 1 });
+      for (const g of m.n.mods) now(g.gain, 0); now(m.n.lp.frequency, 2500); now(m.n.hissG.gain, 0); now(m.n.dd.gain, 0);
+      const s = srcOf(ctx, sine(f, 1, a)); N.wire(s, [m], ctx.destination); const y = (await ctx.startRendering()).getChannelData(0);
+      return 20 * Math.log10(amp(y, f, 24000, 19200) / a); };
+    out.wear = { quiet: await run(100, 0.005), top: await run(8000, 0.005) }; }
+
+  // 14. Worn tape is seeded: hiss and dropouts give the same samples twice. (Wow and flutter are off here: two
+  //     offline renders of a modulated delay can differ in the last bit of a float in Chromium, measured.)
+  { const run = async () => { const ctx = off(2), m = N.makeModule(ctx, 'tape', { wear: 1, wow: 0, flutter: 0 }); const s = srcOf(ctx, sine(300, 2)); N.wire(s, [m], ctx.destination); return (await ctx.startRendering()).getChannelData(0); };
+    const a = await run(), c = await run(); let same = true; for (let i = 0; i < a.length; i++) if (a[i] !== c[i]) { same = false; break; }
+    let lo = 1; for (let i = 24000; i < a.length; i += 480) { let pk = 0; for (let j = i; j < i + 480; j++) pk = Math.max(pk, Math.abs(a[j])); lo = Math.min(lo, pk); }
+    out.seeded = { same, lo }; }
   return out;
 });
 
-check('all off is bit-exact passthrough (9 effects)', r.nullDiff === 0, r.nullDiff, '0');
+check('all off is bit-exact passthrough (10 effects)', r.nullDiff === 0, r.nullDiff, '0');
 check('filter: 4 kHz through a 1 kHz Butterworth', Math.abs(r.filterDb + 24.48) < 0.3, r.filterDb.toFixed(2) + ' dB', '-24.48 dB');
 check('echo: first repeat', Math.abs(r.echo.t1 - 1.25) < 0.002, r.echo.t1.toFixed(4) + ' s', '1.2500 s');
 check('echo: second repeat', Math.abs(r.echo.t2 - 1.5) < 0.002, r.echo.t2.toFixed(4) + ' s', '1.5000 s');
@@ -136,6 +163,12 @@ check('split: ring in the low lane takes out 100 Hz', r.lane.a100 < 0.002, r.lan
 check('split: 8 kHz through the empty high lane', Math.abs(r.lane.db8k) < 0.05, r.lane.db8k.toFixed(3) + ' dB', '0.00 dB (+-0.05)');
 check('half: 440 Hz comes out an octave down', r.half.lo > 20 * r.half.hi, (r.half.lo / r.half.hi).toFixed(1) + 'x', '> 20x more at 220 Hz than 440 Hz');
 for (const q of r.pump) check(`pump: gain at ${q.ph} of a beat`, Math.abs(q.got - q.want) < 1e-3, q.got.toFixed(4), q.want.toFixed(4));
+check('tape: pitch follows 1 - d\'(t)', r.tape.err < 0.1, r.tape.err.toFixed(4) + ' Hz', '< 0.1 Hz off at every period');
+check('tape: biggest swing', Math.abs(r.tape.pkM - r.tape.pkW) < 0.1, r.tape.pkM.toFixed(2) + ' Hz', r.tape.pkW.toFixed(2) + ' Hz (never past ' + r.tape.limit.toFixed(1) + ')');
+check('tape: quiet sound keeps its level at full wear', Math.abs(r.wear.quiet) < 0.05, r.wear.quiet.toFixed(3) + ' dB', '0.00 dB');
+check('tape: top rolled off at full wear', Math.abs(r.wear.top + 21.7) < 0.2, r.wear.top.toFixed(2) + ' dB', '-21.7 dB');
+check('tape: worn tape repeats', r.seeded.same, r.seeded.same, 'true');
+check('tape: dropouts dip the sound', r.seeded.lo < 0.3, r.seeded.lo.toFixed(3), '< 0.3 (a 0.5 sine dipped by 0.3-0.9)');
 
 // The page itself: start, add, bypass, lanes, reorder, every picture drawn.
 await pg.click('#play'); await pg.waitForTimeout(600);

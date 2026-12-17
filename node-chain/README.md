@@ -10,7 +10,7 @@ with the dots you drag being the settings and one line saying it back in words.
 
 A study in effect pictures and a node-based effect chain, in a mono, slightly gritty look.
 
-**work in progress** - the nine effects, reordering, bypass, the split and the pictures are solid;
+**work in progress** - the ten effects, reordering, bypass, the split and the pictures are solid;
 one split per chain, no splits inside a lane.
 
 Open `index.html` in a browser and press play, or drop any sound file on the page.
@@ -23,7 +23,8 @@ Open `index.html` in a browser and press play, or drop any sound file on the pag
 - Moving a card rewires the graph behind a 15 ms dip in the output, so a reorder never clicks.
 - Each card has two analysers, one before and one after, so every picture can show the sound
   going in (faint or dashed) beside the sound coming out (bright).
-- The small display on each card is a calm, scrolling envelope, not the raw wave: every 40 ms it
+- The small display on each card is a quiet, scrolling envelope (thin, dim lines on purpose: the
+  cards are background, the big picture is where the eye goes), not the raw wave: every 40 ms it
   keeps the loudest peak and the average RMS (quick to rise, slow to fall), and the last 3.4 s scroll
   past, mirrored around the centre. Bright outline: the peak. Dim inner line: the peak scaled by RMS /
   peak, so it sits near the edge when the sound is dense. Fine hatching inside for body. It is
@@ -56,6 +57,14 @@ Open `index.html` in a browser and press play, or drop any sound file on the pag
   - **pump**: ducks on every beat of the loop, like a sidechain from the kick. Gain over each beat
     is 1 - depth x (1 - phase)^k, one beat in a looping buffer locked to the loop's beat clock;
     the release sets k (quick or slow swell back).
+  - **tape**: wow, flutter and wear. Wow (slow drift, up to 1 %) and flutter (fast shiver, up to
+    0.25 %) are a read head whose delay wobbles: a delay that changes by d'(t) per second plays at
+    speed 1 - d'(t), so a wobble A sin(2 pi f t) gives a peak speed change of 2 pi f A. Each is two
+    sines at unrelated rates (0.55 and 0.23 Hz, 8.3 and 13.1 Hz). Wear adds a soft saturation that
+    keeps quiet sounds at their level, a Butterworth roll-off from 18 kHz down to 2.5 kHz, hiss and
+    dropouts, both from seeded buffers. The picture's reels turn by t - d(t), the tape actually moved,
+    so they slow and speed up with the sound; the line beside them is the pitch over the last 3 s,
+    drawn from the same sines. A dropout breaks the tape line at the head.
   - **reverb**: a convolver with a made-up impulse: two noise bands with their own exponential
     decays (lows last T, highs less), from a seeded random, so the tail is the same every load.
 - The loop is made in the page, no samples: 92 BPM, a kick, noise snare and hats, a two-chord
@@ -74,7 +83,7 @@ node node-chain/check.mjs
 ```
 
 It renders the page's own effects in an OfflineAudioContext, with answers stated beforehand:
-all nine off is bit-exact passthrough; a 4 kHz sine through a 1 kHz Butterworth low-pass comes
+all ten off is bit-exact passthrough; a 4 kHz sine through a 1 kHz Butterworth low-pass comes
 out at -24.48 dB (bilinear, prewarped at 1 kHz); echo repeats land at 1.250 s and 1.500 s;
 300 Hz times a 1 kHz carrier gives 700 and 1300 Hz at half size and no 300 Hz; 4-bit crush
 gives 17 levels; drive then filter differs from filter then drive; the reverb tail repeats
@@ -82,7 +91,9 @@ bit for bit and its low band falls 30 dB in half its decay time; a split at 1 kH
 lanes is flat at 200 Hz, 1 kHz and 5 kHz (0.00 dB), its low band alone is -6.02 dB at the cross
 and below -60 dB a decade up; a ring mod in the low lane takes out 100 Hz while 8 kHz passes
 untouched; half turns 440 Hz into 220 Hz; pump on DC follows 1 - depth x (1 - phase)^k to four
-decimals. Then it drives the page: play, add two, add to a lane with its +, bypass one, drag a
+decimals; through tape a 1 kHz sine comes out at 1000 x (1 - d'(t)) Hz to within 0.1 Hz at every
+period, full wear keeps a quiet 100 Hz at 0.00 dB and takes 8 kHz to -21.7 dB, and worn tape (hiss,
+dropouts) repeats bit for bit. Then it drives the page: play, add two, add to a lane with its +, bypass one, drag a
 dot in every card's picture, drag a card from one lane to the other, drag the split block along
 the row, no page errors.
 
@@ -96,12 +107,13 @@ the row, no page errors.
 - Effect names and menu lines: `Drive` soft clip, warm to hard; `Filter` low-pass with a
   ringing edge; `Echo` repeats that darken; `Ring` times a tone, metallic; `Crush` fewer bits,
   gritty steps; `Reverb` a room that lets go slowly; `Split` highs and lows, a chain each; `Half`
-  half speed, an octave down; `Pump` ducks on every beat
+  half speed, an octave down; `Pump` ducks on every beat; `Tape` wow, flutter and wear
 - Panel: `in the chain`, `off`, `press play`, each effect's legend, drag hint, rail label and
   hint, and its readback sentence (in `index.html`, `TYPES`). New ones: split `faint: in   lines:
   the two bands`, `drag the cross and the levels`, `cross`, `where low ends and high begins`,
   `low:` / `high:` and `dry` in the picture; half `top: in   bottom: out, twice as long`, `drag the
   piece size`, `mix`, `how much of the slowed sound you hear`, `in`, `out`, `now`; pump `one bar of
   volume`, `drag the dip and the swell`, `depth`, `how far the volume drops on the beat`,
-  `back in`
+  `back in`; tape `reels turn at the tape speed   line: pitch, last 3 s`, `drag wow and flutter`,
+  `wear`, `how old and tired the tape is`, `head`, `wow`, `flutter`, `ct`, `3 s ago`, `now`
 - Dock: `Play`, `Pause`, `loop`, `file`, `Load a sound file`
