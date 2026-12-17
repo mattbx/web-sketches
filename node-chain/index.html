@@ -1,0 +1,794 @@
+<!DOCTYPE html>
+<html lang="en" data-pal="graphite">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Node chain</title>
+<meta name="claude:search" content="A browser effect chain drawn as nodes and cables. A built-in loop runs through drive, filter, echo, ring, crush and reverb cards you drag to reorder, add or bypass. Each card shows its own live waveform and opens a big live picture of what the effect does to the sound, with handles you drag. Monochrome, gritty, minimal.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 16 16%22%3E%3Cg fill=%22none%22 stroke=%22%23777%22 stroke-width=%221.4%22%3E%3Ccircle cx=%223%22 cy=%228%22 r=%221.6%22/%3E%3Ccircle cx=%2213%22 cy=%228%22 r=%221.6%22/%3E%3Cpath d=%22M4.6 8C7 8 7 4 8 4s1 4 3.4 4%22/%3E%3C/g%3E%3C/svg%3E">
+<script src="../transition.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500&family=Geist+Mono:wght@400;500&display=swap">
+<style>
+@view-transition{navigation:auto}
+/* Four Tonalist mono presets, built by @tonalist/core (build(), main dc2c475): page = bg, ink = text strong,
+   panels = surface, quiet text = text dim, rails = line, rings = line strong, chips = raised, marks = accent.
+   Graphite is Slate with its tint and accent chroma set to 0 before building: pure grey, the default. */
+:root{color-scheme:dark;--radius:0.625rem}
+:root[data-pal=graphite]{color-scheme:dark;--bg:oklch(0.170 0 0);--fg:oklch(0.920 0 0);--muted:oklch(0.205 0 0);--muted-fg:oklch(0.695 0 0);--border:oklch(0.290 0 0);--ring:oklch(0.340 0 0);--chip:oklch(0.240 0 0);--accent:oklch(0.860 0 0)}
+:root[data-pal=slate]{color-scheme:dark;--bg:oklch(0.220 0.0250 250);--fg:oklch(0.920 0.0150 250);--muted:oklch(0.255 0.0245 250);--muted-fg:oklch(0.710 0.0180 250);--border:oklch(0.340 0.0233 250);--ring:oklch(0.390 0.0226 250);--chip:oklch(0.290 0.0240 250);--accent:oklch(0.710 0.0850 250)}
+:root[data-pal=pine]{color-scheme:dark;--bg:oklch(0.210 0.0220 165);--fg:oklch(0.920 0.0120 165);--muted:oklch(0.245 0.0215 165);--muted-fg:oklch(0.707 0.0150 165);--border:oklch(0.330 0.0203 165);--ring:oklch(0.380 0.0196 165);--chip:oklch(0.280 0.0210 165);--accent:oklch(0.710 0.0850 165)}
+:root[data-pal=bone]{color-scheme:light;--bg:oklch(0.920 0.0090 85);--fg:oklch(0.240 0.0140 85);--muted:oklch(0.955 0.0090 85);--muted-fg:oklch(0.526 0.0119 85);--border:oklch(0.880 0.0093 85);--ring:oklch(0.830 0.0097 85);--chip:oklch(0.990 0.0090 85);--accent:oklch(0.420 0.0500 85)}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--fg);font:400 13px/1.45 Geist,system-ui,-apple-system,sans-serif;
+  -webkit-font-smoothing:antialiased;overflow-x:clip;font-variant-numeric:tabular-nums;transition:background-color .4s,color .4s}
+/* Grit: fine film grain over everything, and a soft vignette. Pure decoration, no events. */
+body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:50;opacity:.09;mix-blend-mode:overlay;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 1.4 -.2'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E")}
+body::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:49;
+  background:radial-gradient(120% 90% at 50% 40%,transparent 55%,color-mix(in oklch,var(--bg) 70%,black) 100%);opacity:.6}
+main{min-height:100%;display:grid;grid-template-rows:auto auto 1fr auto;gap:clamp(16px,3vh,28px);padding:clamp(20px,4vw,40px)}
+header{display:flex;justify-content:space-between;align-items:center;gap:16px}
+.mark{font-size:13px;color:var(--muted-fg);display:flex;align-items:center;gap:8px;white-space:nowrap}
+.back{display:inline-grid;place-items:center;width:24px;height:24px;margin-left:-4px;border-radius:calc(var(--radius)*.8);color:var(--muted-fg);transition:color .15s,translate .2s}
+.back:hover{color:var(--fg);translate:-2px 0}
+.back svg{width:16px;height:16px}
+.right{display:flex;align-items:center;gap:clamp(16px,4vw,48px)}
+.pals{display:flex;gap:10px}
+.pals button{width:12px;height:12px;padding:0;border-radius:50%;cursor:pointer;border:1px solid var(--border);
+  background:linear-gradient(135deg,var(--a) 50%,var(--b) 50%);position:relative}
+.pals button::after{content:"";position:absolute;inset:-8px}
+.pals button[aria-pressed=true]{outline:1px solid var(--fg);outline-offset:3px}
+.what{border:0;padding:0;background:none;color:var(--fg);cursor:pointer;font:400 12px "Geist Mono",ui-monospace,monospace;white-space:nowrap;
+  text-decoration:underline dashed var(--ring);text-underline-offset:4px;transition:text-decoration-color .15s}
+.what:hover{text-decoration-color:var(--fg)}
+#about{position:fixed;inset:auto;top:calc(clamp(20px,4vw,40px) + 36px);right:clamp(20px,4vw,40px);margin:0;z-index:60;
+  width:min(340px,calc(100vw - 40px));max-height:calc(100dvh - 120px);overflow:auto;padding:28px 28px 8px;border:0;
+  border-radius:calc(var(--radius)*1.6);background:var(--muted);color:var(--fg);font:400 12px/1.6 "Geist Mono",ui-monospace,monospace;
+  opacity:0;translate:0 -4px;transition:opacity .18s,translate .18s,display .18s allow-discrete,overlay .18s allow-discrete}
+#about:popover-open{opacity:1;translate:0 0}
+@starting-style{#about:popover-open{opacity:0;translate:0 -4px}}
+#about h2{margin:0 0 6px;font:inherit;color:var(--muted-fg)}
+#about p{margin:0 0 12px}
+#about p+h2{margin-top:24px}
+.mono{font-family:"Geist Mono",ui-monospace,monospace}
+.cap{font:400 10.5px "Geist Mono",ui-monospace,monospace;letter-spacing:.14em;text-transform:uppercase;color:var(--muted-fg)}
+
+/* ---------- The patch: IN, cards, OUT, cables drawn behind ---------- */
+.patch{position:relative;border-radius:calc(var(--radius)*1.6);background:var(--muted);
+  background-image:radial-gradient(circle,var(--border) 1px,transparent 1.2px);background-size:24px 24px;background-position:12px 12px;
+  padding:56px 24px 40px;overflow-x:auto;overflow-y:hidden}
+.patch .cap.top{position:absolute;left:20px;top:16px}
+.patch .cap.lat{position:absolute;right:20px;top:16px}
+.row{position:relative;display:flex;align-items:center;gap:clamp(24px,2.4vw,56px);width:max-content;margin:0 auto;padding:6px 4px}
+svg.cables{position:absolute;inset:0;pointer-events:none;overflow:visible;z-index:0}
+svg.cables path{fill:none;stroke:var(--ring);stroke-width:1.2}
+svg.cables path.flow{stroke:var(--fg);stroke-width:1.4;stroke-dasharray:2 14;stroke-linecap:round;opacity:.7}
+.pill{position:relative;z-index:1;height:40px;padding:0 20px;border:1px solid var(--border);border-radius:999px;background:var(--bg);
+  display:grid;place-items:center;font:400 11px "Geist Mono",ui-monospace,monospace;letter-spacing:.2em;color:var(--muted-fg)}
+.port{position:absolute;top:50%;width:11px;height:11px;margin-top:-5.5px;border-radius:50%;border:1.4px solid var(--fg);background:var(--bg);z-index:2}
+.port.l{left:-6px}.port.r{right:-6px}
+.card{position:relative;z-index:1;width:168px;height:96px;padding:12px 14px 10px;border:1px solid var(--border);border-radius:calc(var(--radius)*1.4);
+  background:var(--bg);cursor:grab;user-select:none;touch-action:none;transition:border-color .15s,opacity .2s,box-shadow .2s}
+.card:hover{border-color:var(--ring)}
+.card.sel{border-color:var(--fg);box-shadow:0 0 0 1px var(--fg),0 0 24px -6px color-mix(in oklch,var(--fg) 40%,transparent)}
+.card.off .name,.card.off .sub,.card.off canvas{opacity:.35}
+.card.drag{cursor:grabbing;z-index:5;box-shadow:0 18px 40px -12px oklch(0 0 0 / 60%);transition:none}
+.card .name{font-size:14px;line-height:1.2}
+.card .sub{font:400 10.5px "Geist Mono",ui-monospace,monospace;color:var(--muted-fg);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.card canvas{position:absolute;left:14px;right:14px;bottom:10px;width:calc(100% - 28px);height:26px}
+.card .led,.card .x{position:absolute;top:9px;width:20px;height:20px;border:0;padding:0;background:none;cursor:pointer;display:grid;place-items:center;color:var(--muted-fg)}
+.card .led{right:8px}
+.card .led i{width:7px;height:7px;border-radius:50%;background:var(--fg);box-shadow:0 0 8px var(--fg)}
+.card.off .led i{background:transparent;box-shadow:none;outline:1px solid var(--ring)}
+.card .x{right:30px;opacity:0;transition:opacity .15s}
+.card:hover .x{opacity:1}
+.card .x:hover,.card .led:hover{color:var(--fg)}
+.card .x svg{width:12px;height:12px}
+.add{position:relative;z-index:1;width:40px;height:40px;border-radius:50%;border:1px dashed var(--ring);background:var(--bg);color:var(--muted-fg);
+  cursor:pointer;display:grid;place-items:center;transition:color .15s,border-color .15s}
+.add:hover{color:var(--fg);border-color:var(--fg)}
+.add svg{width:16px;height:16px}
+#menu{position:fixed;inset:auto;margin:0;border:1px solid var(--border);border-radius:calc(var(--radius)*1.4);background:var(--muted);color:var(--fg);
+  padding:16px 18px;width:min(360px,calc(100vw - 32px));z-index:60;opacity:0;transition:opacity .15s,display .15s allow-discrete,overlay .15s allow-discrete}
+#menu:popover-open{opacity:1}
+@starting-style{#menu:popover-open{opacity:0}}
+#menu ul{list-style:none;margin:10px 0 0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:2px 8px}
+#menu button{width:100%;text-align:left;border:0;background:none;color:inherit;padding:8px 10px;border-radius:calc(var(--radius)*.8);cursor:pointer;font:inherit}
+#menu button:hover,#menu button:focus-visible{background:var(--chip);outline:none}
+#menu button span{display:block;font:400 10.5px "Geist Mono",ui-monospace,monospace;color:var(--muted-fg)}
+
+/* ---------- The open card: one big live picture, handles, readback, rail ---------- */
+.panel{display:grid;grid-template-columns:1fr;gap:10px;align-content:start;width:min(100%,920px);margin:0 auto}
+.panel .head{display:flex;align-items:baseline;gap:14px}
+.panel .title{font-size:26px;letter-spacing:-.01em}
+.view{position:relative;border-radius:calc(var(--radius)*1.6);background:var(--muted);overflow:hidden}
+.view canvas{display:block;width:100%;height:clamp(220px,34vh,340px);touch-action:none}
+.view .legend{position:absolute;left:18px;top:14px}
+.view .key{position:absolute;right:18px;top:14px}
+.say{font:400 12px "Geist Mono",ui-monospace,monospace;color:var(--fg);min-height:1.5em;text-align:center}
+.rail{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:4px 18px;width:min(100%,560px);margin:4px auto 0}
+.rail .hint{grid-column:2;font:400 11px "Geist Mono",ui-monospace,monospace;color:var(--muted-fg);text-align:center}
+.rail .hint b{color:var(--fg);font-weight:400;margin-left:10px}
+input[type=range]{-webkit-appearance:none;appearance:none;background:transparent;width:100%;height:22px;cursor:pointer}
+input[type=range]::-webkit-slider-runnable-track{height:2px;background:linear-gradient(90deg,var(--fg) var(--p,50%),var(--border) var(--p,50%));border-radius:2px}
+input[type=range]::-moz-range-track{height:2px;background:linear-gradient(90deg,var(--fg) var(--p,50%),var(--border) var(--p,50%))}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:6px;height:22px;margin-top:-10px;border-radius:3px;background:var(--fg)}
+input[type=range]::-moz-range-thumb{width:6px;height:22px;border:0;border-radius:3px;background:var(--fg)}
+
+.dock{display:flex;flex-wrap:wrap;gap:10px 16px;justify-content:center;align-items:center}
+.btn{display:inline-grid;place-items:center;width:32px;height:32px;border:0;border-radius:calc(var(--radius)*.8);background:transparent;color:var(--fg);cursor:pointer;transition:background .15s}
+.btn:hover{background:var(--muted)}
+.btn svg{width:16px;height:16px}
+.btn.main{background:var(--fg);color:var(--bg)}
+.tabs{display:inline-flex;height:32px;padding:3px;border-radius:var(--radius);background:var(--muted)}
+.tabs button{border:0;background:transparent;color:var(--muted-fg);border-radius:calc(var(--radius)*.8);padding:0 10px;font:400 11px "Geist Mono",ui-monospace,monospace;cursor:pointer;min-width:32px}
+.tabs button:hover{color:var(--fg)}
+.tabs button[aria-pressed=true]{background:var(--chip);color:var(--fg)}
+.meter{width:120px;height:2px;background:var(--border);position:relative;border-radius:2px;overflow:hidden}
+.meter b{position:absolute;inset:0 auto 0 0;width:0;background:var(--fg)}
+.drop{outline:1px dashed var(--ring);outline-offset:-10px}
+button:focus-visible,.card:focus-visible{outline:2px solid var(--ring);outline-offset:2px}
+[hidden]{display:none!important}
+.probe{position:absolute;width:0;height:0;overflow:hidden}
+@media (max-width:600px){.row{gap:40px}.card{width:148px}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div class="mark"><a class="back" href="../" aria-label="All experiments"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg></a>Node chain</div>
+    <div class="right">
+      <div class="pals" role="group" aria-label="Theme" id="pals">
+        <button data-v="graphite" aria-label="Graphite" style="--a:oklch(0.170 0 0);--b:oklch(0.860 0 0)"></button>
+        <button data-v="slate" aria-label="Slate" style="--a:oklch(0.220 0.025 250);--b:oklch(0.710 0.085 250)"></button>
+        <button data-v="pine" aria-label="Pine" style="--a:oklch(0.210 0.022 165);--b:oklch(0.710 0.085 165)"></button>
+        <button data-v="bone" aria-label="Bone" style="--a:oklch(0.920 0.009 85);--b:oklch(0.420 0.050 85)"></button>
+      </div>
+      <button class="what" popovertarget="about">what is this?</button>
+    </div>
+  </header>
+  <div id="about" popover>
+    <h2>what</h2>
+    <p>an effect chain drawn as a patch. a little loop goes in on the left, through the cards, and out on the right.</p>
+    <p>each card shows what leaves it. click one and it opens big, as a live picture of what it does to the sound.</p>
+    <h2>why</h2>
+    <p>a study in effect pictures: the dots you drag are the settings, before sits faint and after sits bright, and one line says it back in words.</p>
+    <h2>try</h2>
+    <p>drag a card to move it in the chain. the dot on a card turns it off, + adds one. drag the dots in the big picture. drop in your own sound. space plays, b bypasses, delete removes.</p>
+  </div>
+
+  <section class="patch" id="patch" aria-label="Effect chain">
+    <span class="cap top">chain</span><span class="cap lat" id="lat"></span>
+    <div class="row" id="row">
+      <svg class="cables" id="cables" aria-hidden="true"></svg>
+      <div class="pill" id="pin">IN<span class="port r"></span></div>
+      <button class="add" id="add" aria-label="Add an effect" popovertarget="menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
+      <div class="pill" id="pout"><span class="port l"></span>OUT</div>
+    </div>
+  </section>
+  <div id="menu" popover><span class="cap">add after the last card</span><ul id="menuList"></ul></div>
+
+  <section class="panel" id="panel">
+    <div class="head"><span class="title" id="ptitle"></span><span class="cap" id="psub"></span></div>
+    <div class="view"><canvas id="big" aria-label="Live picture of the open effect"></canvas><span class="cap legend" id="legend"></span><span class="cap key" id="pkey"></span></div>
+    <div class="say" id="say" aria-live="polite"></div>
+    <div class="rail"><span class="cap" id="rlab"></span><input type="range" id="rail" min="0" max="1" step="0.001"><span class="hint" id="rhint"></span></div>
+  </section>
+
+  <nav class="dock" aria-label="Controls">
+    <button class="btn main" id="play" aria-label="Play"><svg viewBox="0 0 24 24" fill="currentColor" id="ico-play"><path d="M7 4.5v15l12-7.5z"/></svg><svg viewBox="0 0 24 24" fill="currentColor" id="ico-pause" hidden><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg></button>
+    <div class="tabs" role="group" aria-label="Source" id="src">
+      <button data-v="loop">loop</button><button data-v="file">file</button>
+    </div>
+    <button class="btn" id="open" aria-label="Load a sound file"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m17 8-5-5-5 5"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/></svg></button>
+    <input type="file" id="file" accept="audio/*" hidden>
+    <div class="meter" aria-hidden="true"><b id="lvl"></b></div>
+  </nav>
+</main>
+<div class="probe" aria-hidden="true"><span id="p-fg" style="color:var(--fg)"></span><span id="p-mu" style="color:var(--muted-fg)"></span><span id="p-bd" style="color:var(--border)"></span><span id="p-rg" style="color:var(--ring)"></span><span id="p-bg" style="color:var(--muted)"></span></div>
+
+<script>
+{
+/* ================= Effects =================
+   Every effect is the same shape: input -> [dry gain] -> output and input -> [its own nodes] -> [wet gain] -> output.
+   On: dry 0, wet 1. Off: dry 1, wet 0, so an off card passes the sound through bit for bit.
+   The switch is a 30 ms ramp, so no click. Each effect keeps its settings in p, in 0..1 "knob" units,
+   and says how they map to real units in its own functions. build() works on any AudioContext,
+   including an OfflineAudioContext, so the checks render the very same graph. */
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const logMap = (u, lo, hi) => lo * (hi / lo) ** u, logInv = (v, lo, hi) => Math.log(v / lo) / Math.log(hi / lo);
+const hz = f => f >= 1000 ? (f / 1000).toFixed(f >= 10000 ? 0 : 1) + ' kHz' : Math.round(f) + ' Hz';
+const ms = s => s >= 1 ? s.toFixed(2) + ' s' : Math.round(s * 1000) + ' ms';
+const pct = u => Math.round(u * 100) + ' %';
+
+// Seeded random, so a reverb tail is the same on every load (mulberry32).
+const rng = seed => () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+
+const TYPES = {
+  drive: {
+    name: 'Drive', desc: 'soft clip, warm to hard',
+    p: { drive: 0.45, tone: 0.75 },
+    rail: { key: 'tone', label: 'tone', hint: 'darker or brighter after the clip' },
+    k: p => 10 ** (p.drive * 30 / 20),                 // 0..30 dB of push into tanh
+    toneHz: p => logMap(p.tone, 600, 18000),
+    build(ctx, m) {
+      const sh = ctx.createWaveShaper(); sh.oversample = '4x';
+      const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.Q.value = 0.5;
+      m.inp.connect(sh).connect(lp).connect(m.wet); m.n = { sh, lp };
+    },
+    apply(m, t) {
+      const k = this.k(m.p), n = 2049, c = new Float32Array(n);
+      for (let i = 0; i < n; i++) { const x = i / (n - 1) * 2 - 1; c[i] = Math.tanh(k * x) / Math.tanh(k); }
+      m.n.sh.curve = c; m.n.lp.frequency.setTargetAtTime(this.toneHz(m.p), t, 0.02);
+    },
+    sub: p => '+' + Math.round(p.drive * 30) + ' dB',
+    say: p => p.drive < 0.1 ? 'barely touched, the wave stays round'
+      : `pushed ${Math.round(p.drive * 30)} dB into the curve, the peaks fold flat${p.drive > 0.7 ? ' and the hiss comes up' : ''}`,
+    legend: 'curve: in across, out up', key: 'the dot is the music'
+  },
+  filter: {
+    name: 'Filter', desc: 'low-pass with a ringing edge',
+    p: { freq: 0.55, q: 0.35 },
+    rail: { key: 'q', label: 'peak', hint: 'how much the edge rings' },
+    f: p => logMap(p.freq, 40, 18000), Q: p => logMap(p.q, 0.5, 20),   // Web Audio's low-pass Q is in dB: the height of the peak
+    build(ctx, m) { const bq = ctx.createBiquadFilter(); bq.type = 'lowpass'; m.inp.connect(bq).connect(m.wet); m.n = { bq }; },
+    apply(m, t) { m.n.bq.frequency.setTargetAtTime(this.f(m.p), t, 0.015); m.n.bq.Q.setTargetAtTime(this.Q(m.p), t, 0.015); },
+    sub: function (p) { return hz(this.f(p)) + ' · +' + this.Q(p).toFixed(1) + ' dB'; },
+    say: function (p) { const q = this.Q(p); return `everything above ${hz(this.f(p))} fades away${q > 6 ? ', the edge sings' : q > 2 ? ', the edge rings a little' : ''}`; },
+    legend: 'dashed: in   solid: out', key: 'drag the peak'
+  },
+  echo: {
+    name: 'Echo', desc: 'repeats that darken',
+    p: { time: 0.45, fb: 0.45, tone: 0.55 },
+    rail: { key: 'tone', label: 'tone', hint: 'how fast the repeats lose their top' },
+    sec: p => logMap(p.time, 0.06, 1.2), FB: p => p.fb * 0.92, toneHz: p => logMap(p.tone, 700, 16000),
+    // A delay inside a Web Audio feedback loop runs one render quantum (128 samples) late per lap,
+    // measured in Chromium. So the first repeat comes from its own delay (d), and the loop's delay (dl)
+    // is shortened by 128 samples: every repeat then lands on the beat.
+    build(ctx, m) {
+      const d = ctx.createDelay(2), dl = ctx.createDelay(2), lp = ctx.createBiquadFilter(), fb = ctx.createGain();
+      lp.type = 'lowpass'; lp.Q.value = 0.5;
+      m.inp.connect(d).connect(lp); lp.connect(fb).connect(dl).connect(lp);
+      m.inp.connect(m.wet); lp.connect(m.wet); m.n = { d, dl, lp, fb };
+    },
+    loopSec(m) { return Math.max(0, this.sec(m.p) - 128 / m.ctx.sampleRate); },
+    apply(m, t) { m.n.d.delayTime.setTargetAtTime(this.sec(m.p), t, 0.05); m.n.dl.delayTime.setTargetAtTime(this.loopSec(m), t, 0.05); m.n.fb.gain.setTargetAtTime(this.FB(m.p), t, 0.02); m.n.lp.frequency.setTargetAtTime(this.toneHz(m.p), t, 0.02); },
+    sub: function (p) { return ms(this.sec(p)) + ' · ' + pct(p.fb); },
+    say: function (p) { const n = Math.max(1, Math.round(Math.log(0.05) / Math.log(Math.max(0.01, this.FB(p))))); return `a repeat every ${ms(this.sec(p))}, about ${n} you can hear before it fades`; },
+    legend: 'the hit and its repeats', key: 'drag the first and last echo'
+  },
+  ring: {
+    name: 'Ring', desc: 'times a tone, metallic',
+    p: { freq: 0.45, depth: 0.7 },
+    rail: { key: 'depth', label: 'depth', hint: 'how much of the sound is multiplied' },
+    f: p => logMap(p.freq, 20, 4000),
+    build(ctx, m) {
+      // out = in x (1 - depth + depth x carrier): depth 0 is the input untouched, depth 1 a pure ring.
+      const osc = ctx.createOscillator(), dg = ctx.createGain(), vca = ctx.createGain();
+      osc.connect(dg).connect(vca.gain); m.inp.connect(vca).connect(m.wet); osc.start(); m.n = { osc, dg, vca };
+    },
+    apply(m, t) { m.n.osc.frequency.setTargetAtTime(this.f(m.p), t, 0.02); m.n.dg.gain.setTargetAtTime(m.p.depth, t, 0.02); m.n.vca.gain.setTargetAtTime(1 - m.p.depth, t, 0.02); },
+    sub: function (p) { return hz(this.f(p)) + ' · ' + pct(p.depth); },
+    say: function (p) { const f = this.f(p); return f < 25 ? 'so slow it is a tremolo' : `every partial splits in two, ${hz(f)} above and below, no longer in tune`; },
+    legend: 'partials: in (faint), sum and difference', key: 'drag the carrier'
+  },
+  crush: {
+    name: 'Crush', desc: 'fewer bits, gritty steps',
+    p: { bits: 0.5, mix: 1 },
+    rail: { key: 'mix', label: 'mix', hint: 'how much of the crushed sound you hear' },
+    B: p => Math.round(2 + p.bits * 10),               // 2..12 bits
+    build(ctx, m) {
+      const sh = ctx.createWaveShaper(), dry = ctx.createGain(), wet = ctx.createGain();
+      m.inp.connect(sh).connect(wet).connect(m.wet); m.inp.connect(dry).connect(m.wet); m.n = { sh, dry, wet };
+    },
+    apply(m, t) {
+      const levels = 2 ** (this.B(m.p) - 1), n = 8193, c = new Float32Array(n);
+      for (let i = 0; i < n; i++) { const x = i / (n - 1) * 2 - 1; c[i] = Math.round(x * levels) / levels; }
+      m.n.sh.curve = c; m.n.wet.gain.setTargetAtTime(m.p.mix, t, 0.02); m.n.dry.gain.setTargetAtTime(1 - m.p.mix, t, 0.02);
+    },
+    sub: function (p) { return this.B(p) + ' bits'; },
+    say: function (p) { const b = this.B(p); return b >= 10 ? 'a faint grain on the quiet parts' : `${2 ** b} steps from bottom to top, the wave turns to stairs`; },
+    legend: 'faint: in   steps: out', key: 'drag up for more bits'
+  },
+  reverb: {
+    name: 'Reverb', desc: 'a room that lets go slowly',
+    p: { decay: 0.45, damp: 0.5, mix: 0.4 },
+    rail: { key: 'mix', label: 'mix', hint: 'how much of the room you hear' },
+    T: p => logMap(p.decay, 0.3, 9),                   // low end, seconds to -60 dB
+    Th: function (p) { return this.T(p) * logMap(p.damp, 0.08, 1); },   // top end
+    build(ctx, m) {
+      const cv = ctx.createConvolver(), wg = ctx.createGain();
+      m.inp.connect(m.wet); m.inp.connect(cv).connect(wg).connect(m.wet); m.n = { cv, wg, key: '' };
+    },
+    apply(m, t) {
+      m.n.wg.gain.setTargetAtTime(m.p.mix * 1.6, t, 0.03);
+      const key = this.T(m.p).toFixed(2) + '/' + this.Th(m.p).toFixed(2);
+      if (key === m.n.key) return; m.n.key = key;
+      clearTimeout(m.n.timer);
+      const go = () => { m.n.cv.buffer = this.ir(m.ctx, this.T(m.p), this.Th(m.p)); };
+      if (m.ctx instanceof OfflineAudioContext) go(); else m.n.timer = setTimeout(go, 90);
+    },
+    // Two noise bands, each with its own exponential decay to -60 dB: lows last T, highs last Th.
+    // A one-pole low-pass splits the noise at about 1.5 kHz. Stereo: independent noise per side.
+    ir(ctx, T, Th) {
+      const sr = ctx.sampleRate, len = Math.ceil(sr * Math.min(10, T * 1.1)), b = ctx.createBuffer(2, len, sr), a = Math.exp(-2 * Math.PI * 1500 / sr);
+      for (let ch = 0; ch < 2; ch++) {
+        const r = rng(91 + ch), d = b.getChannelData(ch); let lo = 0, e = 0;
+        for (let i = 0; i < len; i++) {
+          const x = r() * 2 - 1, t = i / sr; lo = lo * a + x * (1 - a);
+          d[i] = (lo * 3 * Math.exp(-6.91 * t / T) + (x - lo) * Math.exp(-6.91 * t / Th)) * Math.min(1, i / (sr * 0.004));
+          e += d[i] * d[i];
+        }
+        const g = 1 / Math.sqrt(e); for (let i = 0; i < len; i++) d[i] *= g;
+      }
+      return b;
+    },
+    sub: function (p) { return ms(this.T(p)) + ' · ' + pct(p.mix); },
+    say: function (p) { return `the lows ring for ${ms(this.T(p))}, the highs are gone after ${ms(this.Th(p))}`; },
+    legend: 'bold line = the tail is gone', key: 'drag the low and high ends'
+  }
+};
+
+function makeModule(ctx, type, p) {
+  const T = TYPES[type], m = { id: Math.random().toString(36).slice(2, 8), type, ctx, p: { ...T.p, ...(p || {}) }, on: true };
+  m.inp = ctx.createGain(); m.out = ctx.createGain(); m.dry = ctx.createGain(); m.wet = ctx.createGain();
+  m.dry.gain.value = 0; m.wet.gain.value = 1;
+  m.inp.connect(m.dry).connect(m.out); m.wet.connect(m.out);
+  m.wetBus = m.wet; T.build(ctx, m); m.out2 = m.out;
+  // Taps for the pictures: what goes in, what comes out.
+  m.preTap = ctx.createAnalyser(); m.preTap.fftSize = 4096; m.preTap.smoothingTimeConstant = 0.6;
+  m.tap = ctx.createAnalyser(); m.tap.fftSize = 4096; m.tap.smoothingTimeConstant = 0.6;
+  m.inp.connect(m.preTap); m.out.connect(m.tap);
+  T.apply(m, ctx.currentTime);
+  return m;
+}
+function setOn(m, on, now) {
+  m.on = on; const t = now ?? m.ctx.currentTime;
+  for (const [g, v] of [[m.dry, on ? 0 : 1], [m.wet, on ? 1 : 0]]) { g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(g.gain.value, t); g.gain.linearRampToValueAtTime(v, t + 0.03); }
+}
+// Wire source -> modules in order -> dest. Used live and offline.
+function wire(src, mods, dest) {
+  src.disconnect(); for (const m of mods) m.out.disconnect();
+  let at = src; for (const m of mods) { at.connect(m.inp); at = m.out; m.out.connect(m.tap); } at.connect(dest);
+}
+
+/* ================= The built-in loop =================
+   Made in the page, no samples: 92 BPM, one bar of kick, snare, hats, a two-chord pad and a bass. */
+const BPM = 92, BEAT = 60 / BPM;
+function scheduleBar(ctx, out, t0, noise) {
+  const kick = t => { const o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.setValueAtTime(140, t); o.frequency.exponentialRampToValueAtTime(42, t + 0.12);
+    g.gain.setValueAtTime(0.9, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.45); o.connect(g).connect(out); o.start(t); o.stop(t + 0.5); };
+  const hit = (t, f, q, a, len) => { const s = ctx.createBufferSource(), bp = ctx.createBiquadFilter(), g = ctx.createGain(); s.buffer = noise;
+    bp.type = 'bandpass'; bp.frequency.value = f; bp.Q.value = q; g.gain.setValueAtTime(a, t); g.gain.exponentialRampToValueAtTime(0.001, t + len);
+    s.connect(bp).connect(g).connect(out); s.start(t, Math.random() * 0.5); s.stop(t + len + 0.02); };
+  const tone = (t, f, len, a, type = 'sawtooth', cut = 1400) => { const g = ctx.createGain(), lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = cut; lp.Q.value = 0.7;
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(a, t + 0.04); g.gain.setTargetAtTime(0, t + len - 0.1, 0.08); lp.connect(g).connect(out);
+    for (const det of [-7, 7]) { const o = ctx.createOscillator(); o.type = type; o.frequency.value = f; o.detune.value = det; o.connect(lp); o.start(t); o.stop(t + len + 0.6); } };
+  for (const b of [0, 2.5]) kick(t0 + b * BEAT);
+  for (const b of [1, 3]) hit(t0 + b * BEAT, 1800, 0.8, 0.5, 0.18);
+  for (let i = 0; i < 8; i++) hit(t0 + i * BEAT / 2, 8000, 1.2, i % 2 ? 0.08 : 0.15, 0.05);
+  const chords = [[220, 261.63, 329.63, 392], [174.61, 220, 261.63, 329.63]];
+  chords.forEach((c, k) => c.forEach(f => tone(t0 + k * 2 * BEAT, f, 2 * BEAT, 0.05, 'sawtooth', 1600)));
+  [[0, 55], [1.5, 55], [2, 43.65], [3.5, 49]].forEach(([b, f]) => tone(t0 + b * BEAT, f, 0.45, 0.22, 'triangle', 500));
+}
+
+/* ================= Live state ================= */
+const store = (() => { try { return JSON.parse(localStorage.getItem('node-chain') || '{}'); } catch { return {}; } })();
+const st = { pal: ['graphite', 'slate', 'pine', 'bone'].includes(store.pal) ? store.pal : 'graphite' };
+const save = () => { try { localStorage.setItem('node-chain', JSON.stringify({ pal: st.pal, chain: chain.map(m => ({ type: m.type, p: m.p, on: m.on })) })); } catch {} };
+
+let ctx = null, srcBus, chainIn, chainOut, master, mtap, playing = false, timer = 0, nextBar = 0, noise, fileBuf = null, fileNode = null, source = 'loop';
+let chain = [], sel = null;
+const DEFAULT = [{ type: 'drive' }, { type: 'filter' }, { type: 'echo' }, { type: 'reverb' }];
+
+function ensureAudio() {
+  if (ctx) return;
+  ctx = new AudioContext({ latencyHint: 'interactive' });
+  srcBus = ctx.createGain(); chainIn = ctx.createGain(); chainOut = ctx.createGain(); master = ctx.createGain(); master.gain.value = 0.8;
+  const lim = ctx.createDynamicsCompressor(); lim.threshold.value = -6; lim.ratio.value = 12; lim.attack.value = 0.003; lim.release.value = 0.15;
+  mtap = ctx.createAnalyser(); mtap.fftSize = 2048;
+  srcBus.connect(chainIn); chainOut.connect(master).connect(lim).connect(mtap); lim.connect(ctx.destination);
+  noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate); { const r = rng(5), d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = r() * 2 - 1; }
+  const saved = Array.isArray(store.chain) && store.chain.length ? store.chain.filter(c => TYPES[c.type]) : DEFAULT;
+  chain = saved.map(c => { const m = makeModule(ctx, c.type, c.p); if (c.on === false) setOn(m, false); return m; });
+  wire(chainIn, chain, chainOut);
+  sel = chain[1] || chain[0] || null;
+  render(); openPanel();
+}
+// Rewire behind a 15 ms dip so a reorder never clicks.
+function rewire() {
+  const t = ctx.currentTime;
+  chainOut.gain.cancelScheduledValues(t); chainOut.gain.setValueAtTime(chainOut.gain.value, t); chainOut.gain.linearRampToValueAtTime(0, t + 0.015);
+  setTimeout(() => { wire(chainIn, chain, chainOut); const u = ctx.currentTime; chainOut.gain.setValueAtTime(0, u); chainOut.gain.linearRampToValueAtTime(1, u + 0.03); }, 25);
+  save();
+}
+function tick() {
+  while (nextBar < ctx.currentTime + 0.3) { if (source === 'loop') scheduleBar(ctx, srcBus, nextBar, noise); nextBar += 4 * BEAT; }
+}
+function startFile() { stopFile(); if (!fileBuf) return; fileNode = ctx.createBufferSource(); fileNode.buffer = fileBuf; fileNode.loop = true; fileNode.connect(srcBus); fileNode.start(); }
+function stopFile() { if (fileNode) { try { fileNode.stop(); } catch {} fileNode.disconnect(); fileNode = null; } }
+async function play(on) {
+  ensureAudio(); playing = on;
+  if (on) { await ctx.resume(); nextBar = ctx.currentTime + 0.05; tick(); timer = setInterval(tick, 50); if (source === 'file') startFile(); }
+  else { clearInterval(timer); stopFile(); srcBus.gain.setTargetAtTime(0, ctx.currentTime, 0.02); setTimeout(() => { srcBus.disconnect(); srcBus = ctx.createGain(); srcBus.connect(chainIn); }, 120); }
+  $('#ico-play').toggleAttribute('hidden', on); $('#ico-pause').toggleAttribute('hidden', !on);   // svg has no .hidden property $('#play').setAttribute('aria-label', on ? 'Pause' : 'Play');
+}
+
+/* ================= The patch view ================= */
+const $ = s => document.querySelector(s);
+const row = $('#row'), cables = $('#cables');
+const X = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>';
+function cardEl(m) {
+  const T = TYPES[m.type], el = document.createElement('div');
+  el.className = 'card'; el.dataset.id = m.id; el.tabIndex = 0; el.setAttribute('role', 'button'); el.setAttribute('aria-label', T.name);
+  el.innerHTML = `<span class="port l"></span><span class="port r"></span><div class="name">${T.name}</div><div class="sub"></div>
+    <button class="x" aria-label="Remove">${X}</button><button class="led" aria-label="On or off"><i></i></button><canvas></canvas>`;
+  el.querySelector('.led').addEventListener('click', e => { e.stopPropagation(); if (!ctx) { ensureAudio(); return; } setOn(m, !m.on); render(); save(); });
+  el.querySelector('.x').addEventListener('click', e => { e.stopPropagation(); if (!ctx) { ensureAudio(); return; } remove(m); });
+  el.addEventListener('pointerdown', e => startDrag(e, m, el));
+  el.addEventListener('keydown', e => { if (e.key === 'Enter') { sel = m; render(); openPanel(); } });
+  m.el = el; m.mini = el.querySelector('canvas');
+  return el;
+}
+function render() {
+  for (const m of chain) { if (!m.el) cardEl(m); }
+  const keep = new Set(chain.map(m => m.el));
+  [...row.querySelectorAll('.card')].forEach(el => { if (!keep.has(el)) el.remove(); });
+  const add = $('#add'); for (const m of chain) row.insertBefore(m.el, add);
+  for (const m of chain) { m.el.classList.toggle('sel', m === sel); m.el.classList.toggle('off', !m.on); m.el.querySelector('.sub').textContent = TYPES[m.type].sub(m.p); }
+}
+function remove(m) {
+  const i = chain.indexOf(m); if (i < 0) return;
+  chain.splice(i, 1); m.el.remove(); rewire();
+  setTimeout(() => { try { m.out.disconnect(); m.n.osc?.stop(); } catch {} }, 60);
+  if (sel === m) sel = chain[Math.min(i, chain.length - 1)] || null;
+  render(); openPanel();
+}
+function addType(type) {
+  ensureAudio(); const m = makeModule(ctx, type); chain.push(m); sel = m; render(); rewire(); openPanel();
+}
+$('#menuList').innerHTML = Object.entries(TYPES).map(([k, T]) => `<li><button data-t="${k}">${T.name}<span>${T.desc}</span></button></li>`).join('');
+$('#menuList').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; $('#menu').hidePopover(); addType(b.dataset.t); });
+$('#menu').addEventListener('toggle', e => { if (e.newState !== 'open') return; const r = $('#add').getBoundingClientRect(), w = $('#menu').offsetWidth;
+  $('#menu').style.left = clamp(r.left + r.width / 2 - w / 2, 16, innerWidth - w - 16) + 'px'; $('#menu').style.top = (r.bottom + 12) + 'px'; });
+
+// Drag to reorder. The card follows the pointer; when its centre passes a neighbour's, the two swap
+// places in the list (the others slide over, FLIP-animated). Audio rewires once, on drop.
+let drag = null;
+function startDrag(e, m, el) {
+  if (e.button !== 0 || e.target.closest('button')) return;
+  if (!ctx) { ensureAudio(); return; }
+  drag = { m, el, x0: e.clientX, dx: 0, moved: false, base: el.getBoundingClientRect().left, order: chain.map(c => c.id).join() };
+  el.setPointerCapture(e.pointerId);
+}
+addEventListener('pointermove', e => {
+  if (!drag) return;
+  const dx = e.clientX - drag.x0;
+  if (!drag.moved && Math.abs(dx) < 5) return;
+  drag.moved = true; drag.el.classList.add('drag');
+  const slotLeft = drag.el.getBoundingClientRect().left - (parseFloat(drag.el.style.translate) || 0);
+  const cx = drag.base + dx + drag.el.offsetWidth / 2;
+  const i = chain.indexOf(drag.m);
+  for (const [j, dir] of [[i - 1, -1], [i + 1, 1]]) {
+    const o = chain[j]; if (!o) continue;
+    const r = o.el.getBoundingClientRect(), oc = r.left + r.width / 2;
+    if ((dir < 0 && cx < oc) || (dir > 0 && cx > oc)) {
+      const before = new Map(chain.map(c => [c, c.el.getBoundingClientRect().left]));
+      chain.splice(i, 1); chain.splice(j, 0, drag.m); render();
+      for (const c of chain) if (c !== drag.m) { const d = before.get(c) - c.el.getBoundingClientRect().left;
+        if (d) c.el.animate([{ translate: d + 'px 0' }, { translate: '0 0' }], { duration: 180, easing: 'cubic-bezier(.2,.7,.2,1)' }); }
+      break;
+    }
+  }
+  const nowSlot = drag.el.getBoundingClientRect().left - (parseFloat(drag.el.style.translate) || 0);
+  drag.el.style.translate = (drag.base + dx - nowSlot) + 'px -6px';
+  void slotLeft;
+});
+addEventListener('pointerup', () => {
+  if (!drag) return; const { m, el, moved, order } = drag; drag = null;
+  el.classList.remove('drag');
+  if (moved) { const from = el.style.translate; el.style.translate = ''; el.animate([{ translate: from }, { translate: '0 0' }], { duration: 160, easing: 'ease-out' });
+    if (chain.map(c => c.id).join() !== order) rewire(); }
+  else { sel = m; render(); openPanel(); }
+});
+
+// Cables: a gentle S-curve from each port to the next, with dots that travel at a speed set by the level there.
+function cablePath(a, b) { const mx = (a.x + b.x) / 2; return `M${a.x},${a.y} C${mx},${a.y} ${mx},${b.y} ${b.x},${b.y}`; }
+let flow = 0;
+function drawCables(level) {
+  const base = row.getBoundingClientRect(), pt = (el, side) => { const r = el.getBoundingClientRect(); return { x: (side ? r.right : r.left) - base.left, y: r.top + r.height / 2 - base.top }; };
+  const nodes = [$('#pin'), ...chain.map(m => m.el), $('#pout')];
+  let html = '';
+  flow -= 0.4 + level * 6;
+  for (let i = 0; i < nodes.length - 1; i++) {
+    const a = pt(nodes[i], 1), b = pt(nodes[i + 1], 0), d = cablePath(a, b), lv = i === 0 ? 1 : (chain[i - 1].lvl || 0);
+    html += `<path d="${d}"/><path class="flow" d="${d}" style="stroke-dashoffset:${flow};opacity:${(0.15 + lv * 0.85).toFixed(2)}"/>`;
+  }
+  cables.innerHTML = html;
+  cables.setAttribute('width', row.scrollWidth); cables.setAttribute('height', row.scrollHeight);
+}
+
+/* ================= The open card: big live picture ================= */
+const big = $('#big'), g = big.getContext('2d');
+let col = {}, W = 0, H = 0, dpr = 1;
+function readColours() { for (const [k, id] of [['fg', 'p-fg'], ['mu', 'p-mu'], ['bd', 'p-bd'], ['rg', 'p-rg'], ['bg', 'p-bg']]) col[k] = getComputedStyle(document.getElementById(id)).color; }
+const alpha = (c, a) => `color-mix(in oklch, ${c} ${Math.round(a * 100)}%, transparent)`;
+function size() { dpr = Math.min(2, devicePixelRatio || 1); const r = big.getBoundingClientRect(); W = r.width; H = r.height; big.width = W * dpr; big.height = H * dpr; }
+new ResizeObserver(size).observe(big);
+
+function openPanel() {
+  const m = sel;
+  $('#panel').hidden = !m; if (!m) return;
+  const T = TYPES[m.type];
+  $('#ptitle').textContent = T.name; $('#psub').textContent = m.on ? 'in the chain' : 'off'; $('#legend').textContent = T.legend; $('#pkey').textContent = T.key;
+  $('#rlab').textContent = T.rail.label; railSync();
+}
+function railSync() {
+  const m = sel; if (!m) return; const T = TYPES[m.type], v = m.p[T.rail.key];
+  const r = $('#rail'); r.value = v; r.style.setProperty('--p', v * 100 + '%');
+  $('#rhint').innerHTML = `${T.rail.hint}<b>${railValue(m)}</b>`; $('#say').textContent = T.say(m.p);
+  m.el && (m.el.querySelector('.sub').textContent = T.sub(m.p));
+}
+function railValue(m) {
+  const T = TYPES[m.type], p = m.p;
+  switch (m.type) {
+    case 'drive': return hz(T.toneHz(p)); case 'filter': return '+' + T.Q(p).toFixed(1) + ' dB'; case 'echo': return hz(T.toneHz(p));
+    case 'ring': return pct(p.depth); default: return pct(p.mix);
+  }
+}
+function setP(m, k, v) { m.p[k] = clamp(v); TYPES[m.type].apply(m, m.ctx.currentTime); railSync(); saveSoon(); }
+let saveT = 0; const saveSoon = () => { clearTimeout(saveT); saveT = setTimeout(save, 300); };
+$('#rail').addEventListener('input', e => { if (sel) setP(sel, TYPES[sel.type].rail.key, +e.target.value); });
+
+// Handles: each picture says where its dots are and what dragging them does.
+const PAD = { l: 48, r: 28, t: 44, b: 34 };
+const fx = u => PAD.l + u * (W - PAD.l - PAD.r), fy = u => H - PAD.b - u * (H - PAD.t - PAD.b);
+const ux = x => clamp((x - PAD.l) / (W - PAD.l - PAD.r)), uy = y => clamp((H - PAD.b - y) / (H - PAD.t - PAD.b));
+function handles(m) {
+  const T = TYPES[m.type], p = m.p;
+  switch (m.type) {
+    case 'drive': return [{ x: fx(0.5 + 0.5 * 0.6), y: fy(p.drive), set: (x, y) => setP(m, 'drive', uy(y)) }];
+    case 'filter': return [{ x: fx(logInv(T.f(p), 20, 20000)), y: fy(0.25 + p.q * 0.65), set: (x, y) => { setP(m, 'freq', logInv(logMap(ux(x), 20, 20000), 40, 18000)); setP(m, 'q', (uy(y) - 0.25) / 0.65); } }];
+    case 'echo': { const s = T.sec(p), span = 4; const n3 = 3;
+      return [{ x: fx(s / span), y: fy(0.92 * Math.pow(T.FB(p), 1)), set: (x) => setP(m, 'time', logInv(clamp(ux(x) * span, 0.06, 1.2), 0.06, 1.2)) },
+              { x: fx(Math.min(1, s * n3 / span)), y: fy(0.92 * T.FB(p) ** n3), set: (x, y) => setP(m, 'fb', clamp(Math.cbrt(uy(y) / 0.92) / 0.92)) }]; }
+    case 'ring': return [{ x: fx(logInv(T.f(p), 20, 4000)), y: fy(0.2 + p.depth * 0.7), set: (x, y) => { setP(m, 'freq', ux(x)); setP(m, 'depth', (uy(y) - 0.2) / 0.7); } }];
+    case 'crush': return [{ x: fx(0.92), y: fy(p.bits), set: (x, y) => setP(m, 'bits', uy(y)) }];
+    case 'reverb': { const span = 10;
+      return [{ x: fx(Math.min(1, T.T(p) / span)), y: fy(0), set: (x) => setP(m, 'decay', logInv(clamp(ux(x) * span, 0.3, 9), 0.3, 9)) },
+              { x: fx(Math.min(1, T.Th(p) / span)), y: fy(1), set: (x) => setP(m, 'damp', logInv(clamp(ux(x) * span / T.T(p), 0.08, 1), 0.08, 1)) }]; }
+  }
+  return [];
+}
+let grab = null;
+big.addEventListener('pointerdown', e => {
+  if (!sel || !ctx) return; const r = big.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
+  let best = null, bd = 28; for (const h of handles(sel)) { const d = Math.hypot(h.x - x, h.y - y); if (d < bd) { bd = d; best = h; } }
+  if (!best) { const hs = handles(sel); if (hs.length === 1) best = hs[0]; }
+  if (best) { grab = hs => hs; grab.i = handles(sel).indexOf(best); big.setPointerCapture(e.pointerId); best.set(x, y); }
+});
+big.addEventListener('pointermove', e => { if (!grab || !sel) return; const r = big.getBoundingClientRect(); handles(sel)[grab.i]?.set(e.clientX - r.left, e.clientY - r.top); });
+big.addEventListener('pointerup', () => { grab = null; });
+big.addEventListener('pointermove', e => { if (!sel || grab || !ctx) return; const r = big.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
+  big.style.cursor = handles(sel).some(h => Math.hypot(h.x - x, h.y - y) < 28) ? 'grab' : 'default'; });
+
+const fbuf = new Float32Array(2048), tbuf = new Float32Array(4096), tbuf2 = new Float32Array(4096);
+const hist = new Map();   // per-module level history for the echo picture
+function spectrumPath(an, dashed, width, a) {
+  an.getFloatFrequencyData(fbuf); const sr = ctx.sampleRate, N = an.frequencyBinCount;
+  g.beginPath(); let first = true;
+  for (let px = 0; px <= W - PAD.l - PAD.r; px += 2) {
+    const f = logMap(px / (W - PAD.l - PAD.r), 20, 20000), bin = Math.min(N - 1, Math.round(f / (sr / 2) * N));
+    let v = -120; for (let k = Math.max(0, bin - 1); k <= Math.min(N - 1, bin + 1); k++) v = Math.max(v, fbuf[k]);
+    const y = fy(clamp((v + 100) / 80) * 0.8);
+    first ? g.moveTo(PAD.l + px, y) : g.lineTo(PAD.l + px, y); first = false;
+  }
+  g.setLineDash(dashed ? [3, 4] : []); g.lineWidth = width; g.strokeStyle = alpha(col.fg, a); g.stroke(); g.setLineDash([]);
+}
+function axisF() {
+  g.fillStyle = col.mu; g.font = '10.5px "Geist Mono", ui-monospace, monospace'; g.textAlign = 'center';
+  for (const f of [100, 1000, 10000]) { const x = fx(logInv(f, 20, 20000)); g.fillText(f >= 1000 ? f / 1000 + 'k' : f, x, H - 12);
+    g.strokeStyle = alpha(col.bd, 0.7); g.beginPath(); g.moveTo(x, PAD.t); g.lineTo(x, H - PAD.b); g.stroke(); }
+  g.strokeStyle = col.bd; g.beginPath(); g.moveTo(PAD.l, H - PAD.b); g.lineTo(W - PAD.r, H - PAD.b); g.stroke();
+}
+function dot(x, y, r = 7) {
+  g.fillStyle = alpha(col.fg, 0.12); g.beginPath(); g.arc(x, y, r * 2.4, 0, 7); g.fill();
+  g.fillStyle = col.fg; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
+}
+function peakOf(an) { an.getFloatTimeDomainData(tbuf); let p = 0; for (let i = 0; i < tbuf.length; i += 2) p = Math.max(p, Math.abs(tbuf[i])); return p; }
+
+const PICS = {
+  drive(m) {
+    const T = TYPES.drive, k = T.k(m.p), cx = fx(0.5), cy = fy(0.5), rx = (W - PAD.l - PAD.r) / 2 * 0.6, ry = (H - PAD.t - PAD.b) / 2;
+    g.strokeStyle = alpha(col.fg, 0.25); g.setLineDash([3, 4]); g.beginPath(); g.moveTo(cx - rx, cy + ry); g.lineTo(cx + rx, cy - ry); g.stroke(); g.setLineDash([]);
+    g.strokeStyle = col.bd; g.beginPath(); g.moveTo(cx - rx, cy); g.lineTo(cx + rx, cy); g.moveTo(cx, cy - ry); g.lineTo(cx, cy + ry); g.stroke();
+    g.strokeStyle = col.fg; g.lineWidth = 1.6; g.beginPath();
+    for (let i = 0; i <= 200; i++) { const x = i / 100 - 1, y = Math.tanh(k * x) / Math.tanh(k); const px = cx + x * rx, py = cy - y * ry; i ? g.lineTo(px, py) : g.moveTo(px, py); }
+    g.stroke(); g.lineWidth = 1;
+    // The music rides the curve: a dot at the input's present peak, with a short trail.
+    const pk = Math.min(1, peakOf(m.preTap)); const tr = hist.get(m) || []; tr.push(pk); if (tr.length > 24) tr.shift(); hist.set(m, tr);
+    tr.forEach((v, i) => { const x = v, y = Math.tanh(k * x) / Math.tanh(k); g.fillStyle = alpha(col.fg, i / tr.length * 0.35); g.beginPath(); g.arc(cx + x * rx, cy - y * ry, 2.5, 0, 7); g.fill(); });
+    { const y = Math.tanh(k * pk) / Math.tanh(k); g.fillStyle = col.fg; g.beginPath(); g.arc(cx + pk * rx, cy - y * ry, 3.5, 0, 7); g.fill(); }
+    // Overtones the curve adds, measured on a test sine through the same curve (odd harmonics, tanh is symmetric).
+    const bars = harmonics(k); const bx = fx(0.86), bw = 6;
+    bars.forEach((v, i) => { const h = v * (H - PAD.t - PAD.b) * 0.8, x = bx + i * 12; g.fillStyle = alpha(col.fg, i ? 0.55 : 0.9); g.fillRect(x, H - PAD.b - h, bw, h); });
+    g.fillStyle = col.mu; g.font = '10.5px "Geist Mono", ui-monospace, monospace'; g.textAlign = 'left'; g.fillText('1  3  5  7', bx - 1, H - 12);
+    const h = handles(m)[0]; dot(h.x, h.y);
+  },
+  filter(m) {
+    axisF(); const T = TYPES.filter;
+    spectrumPath(m.preTap, true, 1, 0.45); spectrumPath(m.tap, false, 1.5, 1);
+    // The filter's own response, from the node itself.
+    const n = 200, fr = new Float32Array(n), mag = new Float32Array(n), ph = new Float32Array(n);
+    for (let i = 0; i < n; i++) fr[i] = logMap(i / (n - 1), 20, 20000);
+    m.n.bq.getFrequencyResponse(fr, mag, ph);
+    g.strokeStyle = alpha(col.fg, 0.6); g.lineWidth = 1; g.beginPath();
+    for (let i = 0; i < n; i++) { const db = 20 * Math.log10(Math.max(1e-6, mag[i])), y = fy(clamp(0.62 + db / 60)); const x = fx(i / (n - 1)); i ? g.lineTo(x, y) : g.moveTo(x, y); }
+    g.stroke();
+    const h = handles(m)[0]; g.strokeStyle = alpha(col.fg, 0.3); g.setLineDash([2, 4]); g.beginPath(); g.moveTo(h.x, PAD.t); g.lineTo(h.x, H - PAD.b); g.stroke(); g.setLineDash([]);
+    dot(h.x, h.y); g.fillStyle = col.fg; g.font = '11px "Geist Mono", ui-monospace, monospace'; g.textAlign = 'left'; g.fillText(hz(T.f(m.p)), h.x + 16, h.y - 12);
+  },
+  echo(m) {
+    const T = TYPES.echo, span = 4, s = T.sec(m.p), fb = T.FB(m.p);
+    // Level history scrolls behind, so you see the hits go by.
+    const lv = Math.min(1, peakOf(m.tap)); const tr = hist.get(m) || []; tr.push(lv); if (tr.length > 240) tr.shift(); hist.set(m, tr);
+    g.fillStyle = alpha(col.fg, 0.08); tr.forEach((v, i) => { const x = PAD.l + i / 240 * (W - PAD.l - PAD.r), h = v * (H - PAD.t - PAD.b) * 0.5; g.fillRect(x, fy(0.5) - h / 2, 2, h); });
+    g.strokeStyle = col.bd; g.beginPath(); g.moveTo(PAD.l, H - PAD.b); g.lineTo(W - PAD.r, H - PAD.b); g.stroke();
+    g.fillStyle = col.mu; g.font = '10.5px "Geist Mono", ui-monospace, monospace'; g.textAlign = 'center';
+    for (let t = 0; t <= span; t++) g.fillText(t + 's', fx(t / span), H - 12);
+    // The hit, then each repeat: lower by the feedback, softer at the edges as the tone takes its top.
+    const toneU = m.p.tone;
+    for (let k = 0, a = 1; k * s <= span && a > 0.01; k++, a *= fb) {
+      const x = fx(k * s / span), y = fy(0.92 * a), blur = k ? (1 - toneU) * k * 1.6 : 0;
+      g.strokeStyle = alpha(col.fg, k ? 0.85 : 1); g.lineWidth = k ? 1.4 : 2;
+      g.shadowColor = col.fg; g.shadowBlur = blur; g.beginPath(); g.moveTo(x, H - PAD.b); g.lineTo(x, y); g.stroke(); g.shadowBlur = 0;
+      g.fillStyle = col.fg; g.beginPath(); g.arc(x, y, k ? 2.5 : 3.5, 0, 7); g.fill();
+      if (!k) { g.fillStyle = col.mu; g.textAlign = 'left'; g.fillText('hit', x + 8, y + 4); }
+    }
+    g.lineWidth = 1; for (const h of handles(m)) dot(h.x, h.y, 6);
+  },
+  ring(m) {
+    const T = TYPES.ring, fc = T.f(m.p), sr = ctx.sampleRate;
+    // Top strip: carrier faint, output bright.
+    m.tap.getFloatTimeDomainData(tbuf); const top = PAD.t, hgt = (H - PAD.t - PAD.b) * 0.3, mid = top + hgt / 2, n = 600;
+    g.strokeStyle = alpha(col.fg, 0.2); g.beginPath(); for (let i = 0; i < n; i++) { const x = PAD.l + i / n * (W - PAD.l - PAD.r), y = mid - Math.sin(2 * Math.PI * fc * i / sr) * hgt * 0.45; i ? g.lineTo(x, y) : g.moveTo(x, y); } g.stroke();
+    g.strokeStyle = col.fg; g.lineWidth = 1.4; g.beginPath(); let pk = 1e-3; for (let i = 0; i < n; i++) pk = Math.max(pk, Math.abs(tbuf[i]));
+    for (let i = 0; i < n; i++) { const x = PAD.l + i / n * (W - PAD.l - PAD.r), y = mid - tbuf[i] / pk * hgt * 0.45; i ? g.lineTo(x, y) : g.moveTo(x, y); } g.stroke(); g.lineWidth = 1;
+    // Bottom: the input's strongest partials (faint stems) and the sum and difference each one makes.
+    const lo = 20, hi = 4000, lx = f => fx(logInv(clamp(f, lo, hi), lo, hi)), base = H - PAD.b, sh = (H - PAD.t - PAD.b) * 0.5;
+    g.strokeStyle = col.bd; g.beginPath(); g.moveTo(PAD.l, base); g.lineTo(W - PAD.r, base); g.stroke();
+    g.fillStyle = col.mu; g.font = '10.5px "Geist Mono", ui-monospace, monospace'; g.textAlign = 'center';
+    for (const f of [50, 100, 500, 1000, 2000]) g.fillText(f >= 1000 ? f / 1000 + 'k' : f, lx(f), H - 12);
+    const peaks = findPeaks(m.preTap, 6, 30, 3000), d = m.p.depth;
+    for (const pk2 of peaks) {
+      const x = lx(pk2.f), h = pk2.a * sh;
+      g.strokeStyle = alpha(col.fg, 0.3); g.beginPath(); g.moveTo(x, base); g.lineTo(x, base - h); g.stroke();
+      for (const f2 of [pk2.f + fc, Math.abs(pk2.f - fc)]) { if (f2 < lo || f2 > hi) continue; const x2 = lx(f2), h2 = h * d * 0.5;
+        g.strokeStyle = alpha(col.fg, 0.18); g.setLineDash([2, 3]); g.beginPath(); g.moveTo(x, base - h); g.lineTo(x2, base - h2); g.stroke(); g.setLineDash([]);
+        g.strokeStyle = col.fg; g.beginPath(); g.moveTo(x2, base); g.lineTo(x2, base - h2); g.stroke(); g.fillStyle = col.fg; g.beginPath(); g.arc(x2, base - h2, 2.2, 0, 7); g.fill(); }
+    }
+    const h = handles(m)[0]; g.strokeStyle = alpha(col.fg, 0.35); g.setLineDash([3, 4]); g.beginPath(); g.moveTo(h.x, PAD.t + hgt + 8); g.lineTo(h.x, base); g.stroke(); g.setLineDash([]);
+    dot(h.x, h.y); g.fillStyle = col.fg; g.textAlign = 'left'; g.font = '11px "Geist Mono", ui-monospace, monospace'; g.fillText(`${hz(fc)}, depth ${pct(d)}`, h.x + 16, h.y - 10);
+  },
+  crush(m) {
+    const T = TYPES.crush, levels = 2 ** (T.B(m.p) - 1), mid = fy(0.5), amp = (H - PAD.t - PAD.b) * 0.45, n = 512;
+    m.preTap.getFloatTimeDomainData(tbuf); let pk = 1e-3; for (let i = 0; i < n; i++) pk = Math.max(pk, Math.abs(tbuf[i]));
+    const sc = Math.min(4, 0.9 / pk);   // zoom quiet input up so the stairs show
+    if (levels <= 64) { g.strokeStyle = alpha(col.bd, 0.8); for (let q = -levels; q <= levels; q++) { const y = mid - q / levels * sc * amp; if (y < PAD.t || y > H - PAD.b) continue; g.beginPath(); g.moveTo(PAD.l, y); g.lineTo(W - PAD.r, y); g.stroke(); } }
+    g.strokeStyle = alpha(col.fg, 0.35); g.beginPath(); for (let i = 0; i < n; i++) { const x = PAD.l + i / n * (W - PAD.l - PAD.r - 60), y = mid - tbuf[i] * sc * amp; i ? g.lineTo(x, y) : g.moveTo(x, y); } g.stroke();
+    g.strokeStyle = col.fg; g.lineWidth = 1.6; g.beginPath(); let py = 0;
+    for (let i = 0; i < n; i++) { const x = PAD.l + i / n * (W - PAD.l - PAD.r - 60), v = Math.round(tbuf[i] * levels) / levels, y = mid - v * sc * amp; if (!i) g.moveTo(x, y); else { g.lineTo(x, py); g.lineTo(x, y); } py = y; }
+    g.stroke(); g.lineWidth = 1;
+    const h = handles(m)[0]; dot(h.x, h.y); g.fillStyle = col.fg; g.textAlign = 'right'; g.font = '11px "Geist Mono", ui-monospace, monospace'; g.fillText(T.B(m.p) + ' bits', h.x - 16, h.y + 4);
+  },
+  reverb(m) {
+    const T = TYPES.reverb, span = 10, Tl = T.T(m.p), Th = T.Th(m.p), lo = 60, hi = 16000;
+    const decayAt = f => Tl * (Th / Tl) ** logInv(f, lo, hi);
+    // Dots: energy over time and frequency, bigger where louder; dotted -24 and -48 dB lines.
+    const cols = 70, rows = 22, cw = (W - PAD.l - PAD.r) / cols, rh = (H - PAD.t - PAD.b) / rows, lvl = Math.min(1, peakOf(m.preTap) * 1.5);
+    for (let r = 0; r < rows; r++) { const f = logMap((r + 0.5) / rows, lo, hi), T60 = decayAt(f);
+      for (let c = 0; c < cols; c++) { const t = (c + 0.5) / cols * span, db = -60 * t / T60; if (db < -60) break;
+        const s = (1 + db / 60); g.fillStyle = alpha(col.fg, 0.08 + s * 0.4); const sz = 1 + s * Math.min(cw, rh) * 0.45; g.fillRect(PAD.l + c * cw + (cw - sz) / 2, fy((r + 0.5) / rows) - sz / 2, sz, sz); } }
+    for (const db of [-24, -48]) { g.strokeStyle = alpha(col.fg, 0.35); g.setLineDash([2, 4]); g.beginPath();
+      for (let r = 0; r <= rows; r++) { const f = logMap(r / rows, lo, hi), x = fx(Math.min(1, decayAt(f) * -db / 60 / span)), y = fy(r / rows); r ? g.lineTo(x, y) : g.moveTo(x, y); } g.stroke(); g.setLineDash([]);
+      g.fillStyle = col.mu; g.textAlign = 'left'; g.font = '10px "Geist Mono", ui-monospace, monospace'; g.fillText(db, fx(Math.min(1, Tl * -db / 60 / span)) + 4, H - PAD.b - 6); }
+    // The hit: a bright bar on the left that flashes with the input.
+    g.fillStyle = alpha(col.fg, 0.25 + lvl * 0.75); g.fillRect(PAD.l - 6, PAD.t, 3, H - PAD.t - PAD.b);
+    const [a, b] = handles(m); g.strokeStyle = col.fg; g.lineWidth = 2; g.beginPath();
+    for (let r = 0; r <= rows; r++) { const x = fx(Math.min(1, decayAt(logMap(r / rows, lo, hi)) / span)), y = fy(r / rows); r ? g.lineTo(x, y) : g.moveTo(x, y); }
+    g.stroke(); g.lineWidth = 1;
+    dot(a.x, a.y, 6); dot(b.x, b.y, 6);
+    g.fillStyle = col.mu; g.font = '10.5px "Geist Mono", ui-monospace, monospace'; g.textAlign = 'center';
+    for (let t = 0; t <= span; t += 2) g.fillText(t + 's', fx(t / span), H - 12);
+    g.textAlign = 'right'; for (const f of [100, 1000, 10000]) g.fillText(f >= 1000 ? f / 1000 + 'k' : f, PAD.l - 12, fy(logInv(f, lo, hi)) + 4);
+  }
+};
+// Harmonic levels of a full-scale sine through tanh(kx)/tanh(k), by a direct DFT of one period.
+const harmCache = new Map();
+function harmonics(k) {
+  const key = k.toFixed(2); if (harmCache.has(key)) return harmCache.get(key);
+  const n = 512, out = [];
+  for (const h of [1, 3, 5, 7]) { let re = 0, im = 0; for (let i = 0; i < n; i++) { const y = Math.tanh(k * Math.sin(2 * Math.PI * i / n)) / Math.tanh(k); re += y * Math.cos(2 * Math.PI * h * i / n); im += y * Math.sin(2 * Math.PI * h * i / n); } out.push(Math.hypot(re, im) * 2 / n); }
+  const top = out[0] || 1, v = out.map(x => x / top); harmCache.set(key, v); return v;
+}
+function findPeaks(an, count, lo, hi) {
+  an.getFloatFrequencyData(fbuf); const sr = ctx.sampleRate, N = an.frequencyBinCount, bw = sr / 2 / N, out = [];
+  for (let i = Math.ceil(lo / bw) + 1; i < Math.min(N - 1, hi / bw); i++) if (fbuf[i] > fbuf[i - 1] && fbuf[i] >= fbuf[i + 1] && fbuf[i] > -75) out.push({ f: i * bw, a: clamp((fbuf[i] + 90) / 70) });
+  out.sort((a, b) => b.a - a.a); const pick = [];
+  for (const p of out) { if (pick.every(q => Math.abs(Math.log2(p.f / q.f)) > 0.15)) pick.push(p); if (pick.length >= count) break; }
+  return pick;
+}
+
+/* ================= Frame loop ================= */
+function mini(m) {
+  const c = m.mini, w = c.clientWidth, h = c.clientHeight; if (!w) return;
+  if (c.width !== w * dpr) { c.width = w * dpr; c.height = h * dpr; }
+  const x = c.getContext('2d'); x.setTransform(dpr, 0, 0, dpr, 0, 0); x.clearRect(0, 0, w, h);
+  m.tap.getFloatTimeDomainData(tbuf2); let pk = 0; for (let i = 0; i < tbuf2.length; i += 4) pk = Math.max(pk, Math.abs(tbuf2[i]));
+  m.lvl = (m.lvl || 0) * 0.85 + Math.min(1, pk) * 0.15;
+  // A min/max envelope of the last ~90 ms, one column per 2 px: the classic waveform-overview look.
+  const cols = Math.floor(w / 2), per = Math.floor(tbuf2.length / cols); x.fillStyle = col.fg;
+  for (let i = 0; i < cols; i++) { let lo = 0, hi = 0; for (let j = 0; j < per; j++) { const v = tbuf2[i * per + j]; if (v < lo) lo = v; if (v > hi) hi = v; }
+    const y1 = h / 2 - hi * h * 0.9, y2 = h / 2 - lo * h * 0.9; x.globalAlpha = 0.8; x.fillRect(i * 2, y1, 1, Math.max(1, y2 - y1)); }
+  x.globalAlpha = 1;
+}
+function frame() {
+  requestAnimationFrame(frame);
+  if (!ctx) { drawCables(0); return; }
+  let lv = 0; if (mtap) { mtap.getFloatTimeDomainData(tbuf2); for (let i = 0; i < tbuf2.length; i += 2) lv = Math.max(lv, Math.abs(tbuf2[i])); }
+  $('#lvl').style.width = Math.min(100, lv * 100) + '%';
+  for (const m of chain) mini(m);
+  drawCables(Math.min(1, lv));
+  if (sel && W) {
+    g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
+    PICS[sel.type](sel);
+  }
+}
+
+/* ================= Controls ================= */
+function tabs(id, get, set) {
+  const el = document.getElementById(id), show = () => el.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === get()));
+  el.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; set(b.dataset.v); show(); }); show(); return show;
+}
+const showPal = () => { document.documentElement.setAttribute('data-pal', st.pal); readColours(); };
+tabs('pals', () => st.pal, v => { st.pal = v; showPal(); save(); }); showPal();
+const showSrc = tabs('src', () => source, v => { if (v === 'file' && !fileBuf) { $('#file').click(); return; } source = v; if (playing) { v === 'file' ? startFile() : stopFile(); } });
+$('#play').addEventListener('click', () => play(!playing));
+$('#open').addEventListener('click', () => $('#file').click());
+async function loadFile(f) { ensureAudio(); try { fileBuf = await ctx.decodeAudioData(await f.arrayBuffer()); source = 'file'; showSrc(); if (!playing) play(true); else startFile(); } catch { $('#say').textContent = 'that file would not open'; } }
+$('#file').addEventListener('change', e => { const f = e.target.files[0]; if (f) loadFile(f); e.target.value = ''; });
+addEventListener('dragover', e => { e.preventDefault(); document.body.classList.add('drop'); });
+addEventListener('dragleave', e => { if (!e.relatedTarget) document.body.classList.remove('drop'); });
+addEventListener('drop', e => { e.preventDefault(); document.body.classList.remove('drop'); const f = e.dataTransfer.files[0]; if (f) loadFile(f); });
+addEventListener('keydown', e => {
+  if (e.target.closest('input,#about,#menu')) return;
+  if (e.code === 'Space') { e.preventDefault(); play(!playing); }
+  else if ((e.key === 'b' || e.key === 'B') && sel) { setOn(sel, !sel.on); render(); openPanel(); save(); }
+  else if ((e.key === 'Delete' || e.key === 'Backspace') && sel) { e.preventDefault(); remove(sel); }
+});
+new MutationObserver(readColours).observe(document.documentElement, { attributes: true, attributeFilter: ['data-pal'] });
+
+// Before any sound: show the default chain as cards, so the page isn't empty. Audio starts on the first press.
+function preview() {
+  const fake = { createGain: () => ({}) };
+  const saved = Array.isArray(store.chain) && store.chain.length ? store.chain.filter(c => TYPES[c.type]) : DEFAULT;
+  chain = saved.map(c => ({ id: Math.random().toString(36).slice(2, 8), type: c.type, p: { ...TYPES[c.type].p, ...(c.p || {}) }, on: c.on !== false, tap: null }));
+  void fake; sel = chain[1] || chain[0]; render();
+  const T = TYPES[sel.type]; $('#ptitle').textContent = T.name; $('#psub').textContent = 'press play'; $('#legend').textContent = T.legend; $('#pkey').textContent = T.key; $('#rlab').textContent = T.rail.label;
+  $('#say').textContent = T.say(sel.p); $('#rhint').textContent = T.rail.hint; $('#rail').value = sel.p[T.rail.key]; $('#rail').style.setProperty('--p', sel.p[T.rail.key] * 100 + '%');
+}
+preview();
+// The first real press swaps the preview cards for live ones.
+const realEnsure = ensureAudio;
+ensureAudio = function () { if (ctx) return; [...row.querySelectorAll('.card')].forEach(el => el.remove()); chain = []; realEnsure(); };
+requestAnimationFrame(frame);
+
+// For checks: the effects and the wiring, usable on an OfflineAudioContext.
+window.nodechain = { TYPES, makeModule, setOn, wire, get chain() { return chain; }, get ctx() { return ctx; }, play, addType, rewire };
+}
+</script>
+</body>
+</html>
